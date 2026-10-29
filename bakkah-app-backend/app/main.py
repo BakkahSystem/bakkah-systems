@@ -30,9 +30,13 @@ async def lifespan(app: FastAPI):
 # تمرير الـ lifespan لتطبيق FastAPI
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
+# 🌟 هنا تم التعديل للسماح للفرونت إند الجديد إنه يكلم الباك إند
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"], 
+    allow_origins=[
+        "http://localhost:3000",
+        "https://bakkah-frontend-1000661920451.europe-west1.run.app"
+    ], 
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
