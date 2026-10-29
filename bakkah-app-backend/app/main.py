@@ -8,6 +8,8 @@ from app.modules.public.routers import furniture as public_furniture_router
 from app.core.config import settings
 from app.core.scheduler import scheduler
 
+from app.modules.tools.routers.pdf_router import router as pdf_router
+
 # PMP Routers
 from app.modules.pmp.routers import (
     activities, attachments, comments, members, 
@@ -64,6 +66,11 @@ app.include_router(public_contacts_router.router, prefix="/api")
 
 app.include_router(admin_furniture_router.router, prefix="/api")
 app.include_router(public_furniture_router.router, prefix="/api")
+
+# ==========================================
+# 4. Tools Routes (مسارات الأدوات)
+# ==========================================
+app.include_router(pdf_router, prefix="/api")
 
 @app.get("/")
 def root():

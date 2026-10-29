@@ -15,7 +15,7 @@ export const SITE_DATA = {
         fullstack: '/services/fullstack',
         ai: '/services/ai',
         pmp: '/pmp',
-        pdfMerger: '/services/pdf-merger',
+        pdfMerger: '/tools/pdf-merger',
         signIn: '/signin',
         signUp: '/signup',
     }
