@@ -30,6 +30,8 @@ async def lifespan(app: FastAPI):
 # تمرير الـ lifespan لتطبيق FastAPI
 app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan)
 
+app.router.redirect_slashes = True
+
 # 🌟 هنا تم التعديل للسماح للفرونت إند الجديد إنه يكلم الباك إند
 app.add_middleware(
     CORSMiddleware,
