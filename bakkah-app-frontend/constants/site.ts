@@ -80,7 +80,7 @@ export const SERVICES_LIST: ServiceItem[] = [
 
 ];
 
-export const BASE_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000/api';
+export const BASE_API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://bakkah-backend-1000661920451.europe-west1.run.app/api';
 
 // رابط الـ PMP المخصص
 export const PMP_API_URL = `${BASE_API_URL}/pmp`;
