@@ -1,23 +1,22 @@
-# 1. بنقول لجوجل هاتلنا سيرفر متسطب عليه Node.js (عشان Next.js بيشتغل بيه)
-FROM node:18-alpine
+# نستخدم إصدار Node 20 الأحدث
+FROM node:20-alpine
 
-# 2. بنعمل الفولدر بتاعنا
+# إضافة المكتبة اللي Next.js بيحتاجها عشان البناء السريع
+RUN apk add --no-cache libc6-compat
+
 WORKDIR /app
 
-# 3. بننسخ ملفات الإعدادات بتاعة المكتبات
 COPY package*.json ./
 
-# 4. بنسطب مكتبات الفرونت إند
 RUN npm install
 
-# 5. بننسخ باقي كود الموقع بالكامل
 COPY . .
 
-# 6. بنعمل Build للموقع (بنحوله لنسخة نهائية سريعة وجاهزة للجمهور)
+# إيقاف تتبع البيانات الخاص بـ Next.js لتسريع العملية
+ENV NEXT_TELEMETRY_DISABLED=1
+
 RUN npm run build
 
-# 7. بنفتح البورت
 EXPOSE 3000
 
-# 8. أمر تشغيل الموقع
 CMD ["npm", "start"]
