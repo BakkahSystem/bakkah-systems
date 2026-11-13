@@ -23,3 +23,8 @@ async def update_space(space_id: str, space: SpaceUpdate, current_user = Depends
 async def delete_space(space_id: str, current_user = Depends(get_current_user)):
     SpaceService.delete_space(space_id)
     return {"message": "Space deleted successfully"}
+
+@router.get("/{space_id}/master-gantt")
+async def get_master_gantt(space_id: str, current_user = Depends(get_current_user)):
+    # هننده على Service جديدة هنعملها تجيب الداتا الهرمية
+    return SpaceService.get_master_gantt_data(space_id)

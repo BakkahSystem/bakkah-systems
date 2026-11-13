@@ -37,6 +37,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
+        "http://127.0.0.1:3000",
         "https://bakkah-frontend-1000661920451.europe-west1.run.app"
     ], 
     allow_credentials=True,

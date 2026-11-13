@@ -28,21 +28,16 @@ interface Props {
     setSpaceToDelete: (space: Space | null) => void;
     setFolderToDelete: (folder: Folder | null) => void;
     setProjectToDelete: (project: Project | null) => void;
-    refreshData?: () => void; // دالة لتحديث البيانات بعد تعديل الاسم
+    refreshData?: () => void;
 }
 
 export default function WorkspaceSidebar(props: Props) {
-    // 🌟 State للتحكم في القوائم المنسدلة (Menu) 🌟
     const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
-
-    // 🌟 State للتحكم في مودال إعادة التسمية (Rename) 🌟
     const [itemToRename, setItemToRename] = useState<{ id: string, type: 'space' | 'folder' | 'project', name: string } | null>(null);
     const [newName, setNewName] = useState('');
     const [isRenaming, setIsRenaming] = useState(false);
-
     const menuRef = useRef<HTMLDivElement>(null);
 
-    // إغلاق القائمة المنسدلة عند الضغط في أي مكان خارجها
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -70,7 +65,7 @@ export default function WorkspaceSidebar(props: Props) {
             } else if (itemToRename.type === 'project') {
                 await PmpService.updateProject(itemToRename.id, { name: newName });
             }
-            if (props.refreshData) props.refreshData(); // تحديث الداتا بعد التعديل
+            if (props.refreshData) props.refreshData();
             setItemToRename(null);
         } catch (error) {
             console.error("Error renaming:", error);
@@ -98,25 +93,29 @@ export default function WorkspaceSidebar(props: Props) {
                 ) : (
                     props.spaces.map(space => (
                         <div key={space.id} className="mb-2">
-                            {/* 🌟 تصميم الـ Workspace 🌟 */}
-                            <div
-                                className="group flex items-center gap-2 p-2 rounded-xl hover:bg-gray-50 cursor-pointer transition-colors"
-                                onClick={(e) => props.toggleSpace(space.id, e)}
-                            >
-                                <button className="p-1 text-gray-400 hover:text-[#1E5A7A] transition-colors">
+                            {/* 🌟 تصميم الـ Workspace المُعدّل 🌟 */}
+                            <div className="group flex items-center gap-2 p-2 rounded-xl hover:bg-gray-50 transition-colors">
+                                {/* زر السهم لفتح القائمة فقط */}
+                                <button
+                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.toggleSpace(space.id, e); }}
+                                    className="p-1 text-gray-400 hover:text-[#1E5A7A] transition-colors cursor-pointer shrink-0"
+                                >
                                     {props.expandedSpaces[space.id] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                                 </button>
-                                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#1E5A7A] to-[#2A6B8F] text-white flex items-center justify-center shadow-sm shrink-0">
-                                    <LayoutTemplate size={14} />
-                                </div>
-                                <span className="text-sm font-bold text-[#1F2937] flex-1 truncate">{space.name}</span>
 
-                                {/* 🌟 زر القائمة المنسدلة للـ Workspace 🌟 */}
-                                <div className="relative" ref={activeMenuId === space.id ? menuRef : null}>
-                                    <button
-                                        onClick={(e) => handleMenuClick(space.id, e)}
-                                        className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
-                                    >
+                                {/* رابط الدخول للمساحة */}
+                                <Link href={`/pmp/spaces/${space.id}`} className="flex items-center gap-2 flex-1 overflow-hidden cursor-pointer">
+                                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#1E5A7A] to-[#2A6B8F] text-white flex items-center justify-center shadow-sm shrink-0">
+                                        <LayoutTemplate size={14} />
+                                    </div>
+                                    <span className={`text-sm font-bold flex-1 truncate transition-colors ${props.pathname === `/pmp/spaces/${space.id}` ? 'text-[#1E5A7A]' : 'text-[#1F2937] hover:text-[#1E5A7A]'}`}>
+                                        {space.name}
+                                    </span>
+                                </Link>
+
+                                {/* 🌟 زر القائمة المنسدلة 🌟 */}
+                                <div className="relative shrink-0" ref={activeMenuId === space.id ? menuRef : null}>
+                                    <button onClick={(e) => handleMenuClick(space.id, e)} className="p-1.5 text-gray-400 hover:bg-gray-200 rounded-lg opacity-0 group-hover:opacity-100 transition-all">
                                         <MoreHorizontal size={16} />
                                     </button>
 
@@ -150,18 +149,25 @@ export default function WorkspaceSidebar(props: Props) {
                                     {/* Folders */}
                                     {props.folders.filter(f => f.space_id === space.id).map(folder => (
                                         <div key={folder.id}>
-                                            <div
-                                                className="group flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                                                onClick={(e) => props.toggleFolder(folder.id, e)}
-                                            >
-                                                <button className="p-0.5 text-gray-400 hover:text-[#1E5A7A]">
+                                            <div className="group flex items-center gap-2 p-1.5 rounded-lg hover:bg-gray-50 transition-colors">
+                                                {/* زر السهم للفولدر */}
+                                                <button
+                                                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.toggleFolder(folder.id, e); }}
+                                                    className="p-0.5 text-gray-400 hover:text-[#1E5A7A] cursor-pointer shrink-0"
+                                                >
                                                     {props.expandedFolders[folder.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                                 </button>
-                                                <FolderIcon size={16} className="text-[#1E5A7A]/70" />
-                                                <span className="text-xs font-bold text-gray-600 flex-1 truncate">{folder.name}</span>
 
-                                                {/* 🌟 زر القائمة المنسدلة للـ Folder 🌟 */}
-                                                <div className="relative" ref={activeMenuId === folder.id ? menuRef : null}>
+                                                {/* رابط الدخول للفولدر */}
+                                                <Link href={`/pmp/folders/${folder.id}`} className="flex items-center gap-2 flex-1 overflow-hidden cursor-pointer">
+                                                    <FolderIcon size={16} className={`shrink-0 ${props.pathname === `/pmp/folders/${folder.id}` ? 'text-[#1E5A7A]' : 'text-[#1E5A7A]/70'}`} />
+                                                    <span className={`text-xs font-bold flex-1 truncate transition-colors ${props.pathname === `/pmp/folders/${folder.id}` ? 'text-[#1E5A7A]' : 'text-gray-600 hover:text-[#1E5A7A]'}`}>
+                                                        {folder.name}
+                                                    </span>
+                                                </Link>
+
+                                                {/* 🌟 قائمة الفولدر 🌟 */}
+                                                <div className="relative shrink-0" ref={activeMenuId === folder.id ? menuRef : null}>
                                                     <button onClick={(e) => handleMenuClick(folder.id, e)} className="p-1 text-gray-400 hover:bg-gray-200 rounded-md opacity-0 group-hover:opacity-100 transition-all">
                                                         <MoreHorizontal size={14} />
                                                     </button>
@@ -187,11 +193,10 @@ export default function WorkspaceSidebar(props: Props) {
                                                 <div className="ml-4 pl-3 border-l border-gray-100 mt-1 space-y-0.5">
                                                     {props.projects.filter(p => p.folder_id === folder.id).map(project => (
                                                         <div key={project.id} className="group flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-50">
-                                                            <Link href={`/pmp/projects/${project.id}`} className="flex-1 text-xs font-bold text-gray-500 hover:text-[#1E5A7A] truncate">
+                                                            <Link href={`/pmp/projects/${project.id}`} className={`flex-1 text-xs font-bold truncate transition-colors ${props.pathname === `/pmp/projects/${project.id}` ? 'text-[#1E5A7A]' : 'text-gray-500 hover:text-[#1E5A7A]'}`}>
                                                                 {project.name}
                                                             </Link>
-                                                            {/* 🌟 زر القائمة المنسدلة للـ Project 🌟 */}
-                                                            <div className="relative" ref={activeMenuId === project.id ? menuRef : null}>
+                                                            <div className="relative shrink-0" ref={activeMenuId === project.id ? menuRef : null}>
                                                                 <button onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-gray-400 hover:bg-gray-200 rounded-md opacity-0 group-hover:opacity-100 transition-all">
                                                                     <MoreHorizontal size={14} />
                                                                 </button>
@@ -217,10 +222,10 @@ export default function WorkspaceSidebar(props: Props) {
                                     {/* Projects directly in Space */}
                                     {props.projects.filter(p => p.space_id === space.id && !p.folder_id).map(project => (
                                         <div key={project.id} className="group flex items-center justify-between p-1.5 rounded-lg hover:bg-gray-50 pl-6">
-                                            <Link href={`/pmp/projects/${project.id}`} className="flex-1 text-xs font-bold text-gray-500 hover:text-[#1E5A7A] truncate">
+                                            <Link href={`/pmp/projects/${project.id}`} className={`flex-1 text-xs font-bold truncate transition-colors ${props.pathname === `/pmp/projects/${project.id}` ? 'text-[#1E5A7A]' : 'text-gray-500 hover:text-[#1E5A7A]'}`}>
                                                 {project.name}
                                             </Link>
-                                            <div className="relative" ref={activeMenuId === project.id ? menuRef : null}>
+                                            <div className="relative shrink-0" ref={activeMenuId === project.id ? menuRef : null}>
                                                 <button onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-gray-400 hover:bg-gray-200 rounded-md opacity-0 group-hover:opacity-100 transition-all">
                                                     <MoreHorizontal size={14} />
                                                 </button>
@@ -245,12 +250,12 @@ export default function WorkspaceSidebar(props: Props) {
                 )}
             </div>
 
-            {/* 🌟 Rename Modal (موحد لكل حاجة) 🌟 */}
+            {/* Rename Modal */}
             {itemToRename && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-sm transition-opacity" onClick={() => setItemToRename(null)} />
                     <div className="relative bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 animate-fade-in-up z-10">
-                        <h3 className="text-xl font-black text-[#1F2937] mb-4">Rename {itemToRename.type}</h3>
+                        <h3 className="text-xl font-black text-[#1F2937] mb-4 capitalize">Rename {itemToRename.type}</h3>
                         <input
                             type="text"
                             defaultValue={itemToRename.name}
@@ -269,4 +274,4 @@ export default function WorkspaceSidebar(props: Props) {
             )}
         </div>
     );
-}
+} 

@@ -80,7 +80,14 @@ export const SERVICES_LIST: ServiceItem[] = [
 
 ];
 
-export const BASE_API_URL = 'https://bakkah-backend-1000661920451.europe-west1.run.app/api';
+// لو إحنا شغالين على الجهاز (npm run dev)، هيكلم اللوكال هوست
+// لو الكود مرفوع لايف، هيكلم السيرفر بتاع Cloud Run
+const isDevelopment = process.env.NODE_ENV === 'development';
+
+export const BASE_API_URL = isDevelopment 
+    ? 'http://localhost:8000/api' // تأكدي إن ده نفس بورت الـ FastAPI بتاعك
+    : 'https://bakkah-backend-1000661920451.europe-west1.run.app/api';
 
 // رابط الـ PMP المخصص
 export const PMP_API_URL = `${BASE_API_URL}/pmp`;
+

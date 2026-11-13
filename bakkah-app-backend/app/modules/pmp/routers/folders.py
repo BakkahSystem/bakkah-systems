@@ -23,3 +23,8 @@ async def update_folder(folder_id: str, folder: FolderUpdate, current_user = Dep
 async def delete_folder(folder_id: str, current_user = Depends(get_current_user)):
     FolderService.delete_folder(folder_id)
     return {"message": "Folder deleted successfully"}
+
+# 🌟 الـ Endpoint الجديدة لـ Master Gantt الخاصة بالفولدر 🌟
+@router.get("/{folder_id}/master-gantt")
+async def get_folder_master_gantt(folder_id: str, current_user = Depends(get_current_user)):
+    return FolderService.get_folder_master_gantt(folder_id)

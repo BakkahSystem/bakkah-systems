@@ -431,4 +431,20 @@ export const PmpService = {
         if (!response.ok) throw new Error('Failed to update team');
         return response.json();
     },
+
+    // جوة PmpService
+    async getMasterGantt(spaceId: string): Promise<any[]> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/spaces/${spaceId}/master-gantt`, { headers });
+        if (!response.ok) throw new Error('Failed to fetch master gantt data');
+        return response.json();
+    },
+
+    // جوة PmpService
+    async getFolderMasterGantt(folderId: string): Promise<any[]> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/folders/${folderId}/master-gantt`, { headers });
+        if (!response.ok) throw new Error('Failed to fetch folder master gantt data');
+        return response.json();
+    },
 };
