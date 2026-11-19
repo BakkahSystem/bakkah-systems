@@ -3,8 +3,8 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Loader2, Calendar, ChevronLeft, ChevronRight, Flag, Users } from 'lucide-react';
 
-// 🌟 ضفنا users هنا عشان لو ملغناش فرق، نستخدم أسامي الأشخاص 🌟
-export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, teams, users }: any) {
+// 🌟 ضفنا project هنا في الـ Props 🌟
+export default function GanttView({ tasks, project, isLoading, onTaskClick, onUpdate, teams, users }: any) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     const [dragState, setDragState] = useState<{ type: 'move' | 'left' | 'right', taskId: string, startX: number, originalStart: Date, originalDue: Date } | null>(null);
@@ -53,6 +53,7 @@ export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, tea
                 if (newDue < newStart) newDue = new Date(newStart);
             }
 
+            // 1. تقييد التواريخ بالاعتماديات (Blocked By)
             const currentTask = tasks.find((t: any) => t.id === dragState.taskId);
             if (currentTask?.depends_on_task_id) {
                 const depTask = tasks.find((t: any) => t.id === currentTask.depends_on_task_id);
@@ -66,6 +67,38 @@ export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, tea
                         if (dragState.type === 'move') {
                             const duration = dragState.originalDue.getTime() - dragState.originalStart.getTime();
                             newDue = new Date(newStart.getTime() + duration);
+                        }
+                    }
+                }
+            }
+
+            // 🌟 2. تقييد التواريخ بحدود المشروع 🌟
+            if (project) {
+                const projStart = project.start_date ? new Date(project.start_date) : null;
+                const projDue = project.due_date ? new Date(project.due_date) : null;
+
+                if (projStart) projStart.setHours(0, 0, 0, 0);
+                if (projDue) projDue.setHours(0, 0, 0, 0);
+
+                // لو اليوزر بيسحب قبل بداية المشروع
+                if (projStart && newStart < projStart) {
+                    newStart = new Date(projStart);
+                    if (dragState.type === 'move') {
+                        const duration = dragState.originalDue.getTime() - dragState.originalStart.getTime();
+                        newDue = new Date(newStart.getTime() + duration);
+                    }
+                }
+
+                // لو اليوزر بيسحب بعد نهاية المشروع
+                if (projDue && newDue > projDue) {
+                    newDue = new Date(projDue);
+                    if (dragState.type === 'move') {
+                        const duration = dragState.originalDue.getTime() - dragState.originalStart.getTime();
+                        newStart = new Date(newDue.getTime() - duration);
+                        
+                        // تأمين إضافي لو التاسك مدتها أطول من المشروع نفسه
+                        if (projStart && newStart < projStart) {
+                            newStart = new Date(projStart);
                         }
                     }
                 }
@@ -104,9 +137,8 @@ export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, tea
             document.removeEventListener('mousemove', handleMouseMove);
             document.removeEventListener('mouseup', handleMouseUp);
         };
-    }, [dragState, tempDates, onUpdate, tasks]);
+    }, [dragState, tempDates, onUpdate, tasks, project]); // 🌟 ضفنا project للمراقبة
 
-    // 🌟 1. تجميع ذكي للتاسكات (يمنع ظهور الـ UUIDs تماماً) 🌟
     const groupedTasks = useMemo(() => {
         if (!tasks) return {};
         return tasks.reduce((acc: any, task: any) => {
@@ -134,7 +166,6 @@ export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, tea
         }, {});
     }, [tasks, teams, users]);
 
-    // 🌟 2. حساب مسار الأسهم بناءً على التجميع 🌟
     const taskYPositions = useMemo(() => {
         const positions: Record<string, number> = {};
         let currentY = 0;
@@ -190,8 +221,6 @@ export default function GanttView({ tasks, isLoading, onTaskClick, onUpdate, tea
 
     return (
         <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in-up flex flex-col select-none">
-
-            {/* أزرار التقليب في الشهور */}
             <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 bg-white">
                 <h3 className="text-sm font-bold text-[#1F2937] flex items-center gap-2">
                     <Calendar size={16} className="text-[#1E5A7A]" />

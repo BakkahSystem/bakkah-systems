@@ -22,11 +22,20 @@ interface Props {
     statuses: string[];
     allTasks: Task[];
     refreshTasks: () => void;
+    
+    // 🌟 ضفنا دول عشان نقدر نعرف تواريخ المشروع 🌟
+    project?: any; // لو إحنا في صفحة المشروع
+    projects?: any[]; // لو إحنا في صفحة المساحة أو الفولدر
 }
 
-export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks }: Props) {
+export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks, project, projects }: Props) {
 
     if (!isOpen || !task) return null;
+
+    // 🌟 استخراج المشروع الخاص بالتاسك عشان نجيب تواريخه 🌟
+    const currentProject = project || (projects ? projects.find(p => p.id === task.project_id) : null);
+    const projectStartDate = currentProject?.start_date;
+    const projectDueDate = currentProject?.due_date;
 
     const subtasks = allTasks.filter(t => t.parent_task_id === task.id);
 
@@ -65,7 +74,15 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
                         />
                     </div>
 
-                    <TaskProperties task={task} allTasks={allTasks} statuses={statuses} onUpdate={onUpdate} />
+                    {/* 🌟 مررنا التواريخ هنا لملف الخصائص 🌟 */}
+                    <TaskProperties 
+                        task={task} 
+                        allTasks={allTasks} 
+                        statuses={statuses} 
+                        onUpdate={onUpdate} 
+                        projectStartDate={projectStartDate}
+                        projectDueDate={projectDueDate}
+                    />
 
                     <TaskDescription taskId={task.id} initialDescription={task.description || ''} onUpdate={onUpdate} />
 
@@ -75,7 +92,6 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
 
                     <TaskComments taskId={task.id} />
 
-                    {/* حيلة الـ key لتحديث الـ Activity أوتوماتيك عند أي تعديل */}
                     <TaskActivityLog key={Math.random()} taskId={task.id} />
 
                     <TaskDeleteZone taskId={task.id} onDelete={onDelete} onClose={onClose} />

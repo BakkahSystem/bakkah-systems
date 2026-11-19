@@ -72,7 +72,7 @@ export const PmpService = {
         return response.json();
     },
 
-    async createTask(data: { title: string; project_id: string; status?: string; priority?: string }): Promise<Task> {
+    async createTask(data: { title: string; project_id: string; parent_task_id?: string; status?: string; priority?: string }): Promise<Task> {
         const headers = await this.getHeaders();
         const response = await fetch(`${API_URL}/tasks/`, {
             method: 'POST',

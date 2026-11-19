@@ -21,7 +21,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
     const [spaces, setSpaces] = useState<Space[]>([]);
     const [projects, setProjects] = useState<Project[]>([]);
     const [folders, setFolders] = useState<Folder[]>([]);
-    // 🌟 إضافة state للتاسكات عشان البحث 🌟
     const [allTasks, setAllTasks] = useState<Task[]>([]);
     const [isLoadingData, setIsLoadingData] = useState(false);
 
@@ -39,7 +38,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
     const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
-    // 🌟 States الخاصة بالبحث 🌟
     const [searchQuery, setSearchQuery] = useState('');
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const searchRef = useRef<HTMLDivElement>(null);
@@ -47,8 +45,9 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
     const router = useRouter();
     const pathname = usePathname();
 
-    const fetchData = async () => {
-        setIsLoadingData(true);
+    // 🌟 1. تعديل fetchData عشان يقبل isInitialLoad 🌟
+    const fetchData = async (isInitialLoad = false) => {
+        if (isInitialLoad) setIsLoadingData(true);
         try {
             const [fetchedSpaces, fetchedProjects] = await Promise.all([
                 PmpService.getSpaces(),
@@ -59,7 +58,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
             const foldersArrays = await Promise.all(foldersPromises);
             const fetchedFolders = foldersArrays.flat();
 
-            // 🌟 جلب كل المهام للبحث 🌟
             const { data: fetchedTasks } = await supabase.from('tasks').select('*');
 
             setSpaces(fetchedSpaces);
@@ -73,7 +71,7 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
         } catch (error) {
             console.error("Error fetching data:", error);
         } finally {
-            setIsLoadingData(false);
+            if (isInitialLoad) setIsLoadingData(false);
         }
     };
 
@@ -84,7 +82,8 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                 router.push('/signin?redirect=/pmp');
             } else {
                 setIsAuthLoading(false);
-                fetchData();
+                // 🌟 2. نبعت true هنا بس وقت أول تحميل للصفحة 🌟
+                fetchData(true);
             }
         };
         checkAuthAndFetchData();
@@ -93,16 +92,16 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
     useEffect(() => {
         const channel = supabase
             .channel('sidebar-realtime-changes')
+            // 🌟 3. الـ Realtime بينادي التحديث في الخلفية بدون true 🌟
             .on('postgres_changes', { event: '*', schema: 'public', table: 'spaces' }, () => fetchData())
             .on('postgres_changes', { event: '*', schema: 'public', table: 'folders' }, () => fetchData())
             .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, () => fetchData())
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => fetchData()) // تحديث مهام البحث
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => fetchData())
             .subscribe();
 
         return () => { supabase.removeChannel(channel); };
     }, []);
 
-    // 🌟 إغلاق قائمة البحث عند الضغط خارجها 🌟
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
@@ -155,7 +154,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
         } finally { setIsDeleting(false); }
     };
 
-    // 🌟 لوجيك الفلترة للبحث 🌟
     const filteredProjects = projects.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
     const filteredTasks = allTasks.filter(t => t.title.toLowerCase().includes(searchQuery.toLowerCase()));
 
@@ -169,7 +167,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
         );
     }
 
-    // 🌟 حساب اسم الهيدر أو الـ Workspace الديناميكي 🌟
     let headerTitle = 'Workspace';
     if (pathname === '/pmp') {
         headerTitle = 'Overview';
@@ -214,10 +211,9 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                 setSpaceToDelete={setSpaceToDelete}
                 setFolderToDelete={setFolderToDelete}
                 setProjectToDelete={setProjectToDelete}
-                refreshData={fetchData}
+                refreshData={() => fetchData()} // 🌟 الداتا تتحدث في الخلفية 🌟
             />
 
-            {/* Main Content Area */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative bg-[#F8FAFC]">
                 <header className="h-20 bg-white/60 backdrop-blur-xl border-b border-gray-200 flex items-center justify-between px-8 shrink-0 sticky top-0 z-10">
                     <div className="flex items-center gap-4">
@@ -226,8 +222,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                         </h1>
                     </div>
                     <div className="flex items-center gap-5 relative">
-
-                        {/* 🌟 Global Search Bar 🌟 */}
                         <div className="relative group" ref={searchRef}>
                             <Search className={`absolute left-3.5 top-2.5 transition-colors ${isSearchOpen ? 'text-[#1E5A7A]' : 'text-gray-400 group-focus-within:text-[#1E5A7A]'}`} size={18} />
 
@@ -249,14 +243,12 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                 </button>
                             )}
 
-                            {/* 🌟 Search Results Dropdown 🌟 */}
                             {isSearchOpen && searchQuery.length > 0 && (
                                 <div className="absolute top-full right-0 mt-2 w-80 bg-white border border-gray-100 rounded-2xl shadow-xl overflow-hidden z-50 max-h-[400px] overflow-y-auto animate-fade-in-up">
                                     {filteredProjects.length === 0 && filteredTasks.length === 0 ? (
                                         <div className="p-6 text-center text-sm text-gray-500 font-medium">No results found for "{searchQuery}"</div>
                                     ) : (
                                         <div className="py-2">
-                                            {/* Projects Section */}
                                             {filteredProjects.length > 0 && (
                                                 <div className="mb-2">
                                                     <div className="px-4 py-1.5 text-[10px] font-black text-gray-400 uppercase tracking-wider bg-gray-50/50">Projects</div>
@@ -275,7 +267,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                                 </div>
                                             )}
 
-                                            {/* Tasks Section */}
                                             {filteredTasks.length > 0 && (
                                                 <div>
                                                     <div className="px-4 py-1.5 text-[10px] font-black text-gray-400 uppercase tracking-wider bg-gray-50/50">Tasks</div>
@@ -304,7 +295,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                 </div>
                             )}
                         </div>
-
                     </div>
                 </header>
                 <div className="flex-1 overflow-auto p-8 scroll-smooth">
@@ -312,13 +302,44 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                 </div>
             </main>
 
-            {/* Modals - شغالة زي ما هي بدون أي تغيير */}
-            <CreateSpaceModal isOpen={isCreateSpaceModalOpen} onClose={() => setIsCreateSpaceModalOpen(false)} onSpaceCreated={fetchData} />
-            <CreateFolderModal isOpen={!!spaceIdForNewFolder} onClose={() => setSpaceIdForNewFolder(null)} spaceId={spaceIdForNewFolder || ''} onFolderCreated={fetchData} />
-            <CreateProjectModal isOpen={!!spaceIdForNewProject} onClose={() => { setSpaceIdForNewProject(null); setFolderIdForNewProject(null); }} spaceId={spaceIdForNewProject || ''} folderId={folderIdForNewProject} onProjectCreated={fetchData} />
-            <SpaceSettingsModal isOpen={!!spaceForSettings} onClose={() => setSpaceForSettings(null)} space={spaceForSettings} />
+            {/* 🌟 4. تعديل استدعاءات الـ Modals عشان تفتح الفولدر والمساحة أوتوماتيك بعد الإضافة 🌟 */}
+            <CreateSpaceModal
+                isOpen={isCreateSpaceModalOpen}
+                onClose={() => setIsCreateSpaceModalOpen(false)}
+                onSpaceCreated={() => fetchData()}
+            />
 
-            {/* Delete Project Confirm */}
+            <CreateFolderModal
+                isOpen={!!spaceIdForNewFolder}
+                onClose={() => setSpaceIdForNewFolder(null)}
+                spaceId={spaceIdForNewFolder || ''}
+                onFolderCreated={() => {
+                    fetchData();
+                    // 🌟 نفتح المساحة أوتوماتيك في السايدبار عشان الفولدر الجديد يظهر 🌟
+                    if (spaceIdForNewFolder) {
+                        setExpandedSpaces(prev => ({ ...prev, [spaceIdForNewFolder]: true }));
+                    }
+                }}
+            />
+
+            <CreateProjectModal
+                isOpen={!!spaceIdForNewProject}
+                onClose={() => { setSpaceIdForNewProject(null); setFolderIdForNewProject(null); }}
+                spaceId={spaceIdForNewProject || ''}
+                folderId={folderIdForNewProject}
+                onProjectCreated={() => {
+                    fetchData();
+                    // 🌟 نفتح الفولدر أوتوماتيك في السايدبار عشان المشروع الجديد يظهر جواه 🌟
+                    if (folderIdForNewProject) {
+                        setExpandedFolders(prev => ({ ...prev, [folderIdForNewProject]: true }));
+                    }
+                    // 🌟 ونفتح المساحة كمان لو المشروع متضاف فيها دايركت 🌟
+                    if (spaceIdForNewProject) {
+                        setExpandedSpaces(prev => ({ ...prev, [spaceIdForNewProject]: true }));
+                    }
+                }}
+            />
+
             {projectToDelete && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-sm transition-opacity" onClick={() => setProjectToDelete(null)} />
@@ -336,7 +357,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                 </div>
             )}
 
-            {/* Delete Space Confirm */}
             {spaceToDelete && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-sm transition-opacity" onClick={() => setSpaceToDelete(null)} />
@@ -354,7 +374,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                 </div>
             )}
 
-            {/* Delete Folder Confirm */}
             {folderToDelete && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
                     <div className="fixed inset-0 bg-[#1F2937]/40 backdrop-blur-sm transition-opacity" onClick={() => setFolderToDelete(null)} />

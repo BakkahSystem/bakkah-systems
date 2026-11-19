@@ -1,15 +1,68 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Loader2, Calendar, ChevronLeft, ChevronRight, Folder, FolderOpen, LayoutDashboard, Flag, CornerDownRight } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Loader2, Calendar, ChevronLeft, ChevronRight, Folder as FolderIcon, LayoutDashboard, Flag, CornerDownRight, ChevronDown } from 'lucide-react';
 
 export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskClick }: any) {
+    const router = useRouter();
     const containerRef = useRef<HTMLDivElement>(null);
     const [timelineWidth, setTimelineWidth] = useState(0);
     const [dateOffset, setDateOffset] = useState(0);
-
+    
+    // 🌟 States بتاعة الشجرة 🌟
     const [expandedFolders, setExpandedFolders] = useState<Record<string, boolean>>({});
     const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+    const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
+    const [isStateLoaded, setIsStateLoaded] = useState(false);
+
+    // 🌟 1. استرجاع حالة الشجرة من الـ localStorage 🌟
+    useEffect(() => {
+        if (!data || data.length === 0) return;
+
+        const savedFolders = localStorage.getItem('pmp_expandedFolders');
+        const savedProjects = localStorage.getItem('pmp_expandedProjects');
+        const savedTasks = localStorage.getItem('pmp_expandedTasks');
+
+        if (savedFolders) {
+            setExpandedFolders(JSON.parse(savedFolders));
+        } else {
+            if (data.length > 0) setExpandedFolders({ [data[0].id]: true });
+        }
+        
+        if (savedProjects) setExpandedProjects(JSON.parse(savedProjects));
+        if (savedTasks) setExpandedTasks(JSON.parse(savedTasks));
+
+        setIsStateLoaded(true);
+    }, [data]);
+
+    // 🌟 2. دوال الفتح والقفل مع حفظ الحالة 🌟
+    const toggleFolder = (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setExpandedFolders(prev => {
+            const newState = { ...prev, [id]: !prev[id] };
+            localStorage.setItem('pmp_expandedFolders', JSON.stringify(newState));
+            return newState;
+        });
+    };
+    
+    const toggleProject = (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setExpandedProjects(prev => {
+            const newState = { ...prev, [id]: !prev[id] };
+            localStorage.setItem('pmp_expandedProjects', JSON.stringify(newState));
+            return newState;
+        });
+    };
+
+    const toggleTask = (id: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setExpandedTasks(prev => {
+            const newState = { ...prev, [id]: !prev[id] };
+            localStorage.setItem('pmp_expandedTasks', JSON.stringify(newState));
+            return newState;
+        });
+    };
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -20,16 +73,8 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
         return () => observer.disconnect();
     }, []);
 
-    const toggleFolder = (folderId: string) => {
-        setExpandedFolders(prev => ({ ...prev, [folderId]: !prev[folderId] }));
-    };
-
-    const toggleProject = (projectId: string) => {
-        setExpandedProjects(prev => ({ ...prev, [projectId]: !prev[projectId] }));
-    };
-
-    if (isLoading) {
-        return <div className="flex justify-center p-10"><Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" /></div>;
+    if (isLoading || !isStateLoaded) {
+        return <div className="flex justify-center p-10 bg-white rounded-3xl border border-gray-100"><Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" /></div>;
     }
 
     if (!data || data.length === 0) {
@@ -108,14 +153,18 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
             <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-[400px] pb-10">
                 {data.map((folder: any) => (
                     <div key={folder.id} className="border-b border-gray-100 last:border-0">
-                        {/* Folder Row */}
-                        <div className="flex bg-gray-50 hover:bg-gray-100 transition-colors">
-                            <div
-                                className="w-80 shrink-0 px-4 py-3 border-r border-gray-100 font-black text-sm text-[#1F2937] flex items-center gap-2 cursor-pointer"
-                                onClick={() => toggleFolder(folder.id)}
-                            >
-                                {expandedFolders[folder.id] ? <FolderOpen size={16} className="text-[#1E5A7A]" /> : <Folder size={16} className="text-gray-400" />}
-                                {folder.name}
+                        
+                        {/* 🌟 1. Folder Row 🌟 */}
+                        <div 
+                            className="flex bg-gray-50 hover:bg-gray-100 transition-colors cursor-pointer group"
+                            onClick={() => router.push(`/pmp/folders/${folder.id}`)}
+                        >
+                            <div className="w-80 shrink-0 px-4 py-3 border-r border-gray-100 font-black text-sm text-[#1F2937] flex items-center gap-2">
+                                <button onClick={(e) => toggleFolder(folder.id, e)} className="text-gray-400 hover:text-[#1E5A7A] p-1 rounded-md hover:bg-gray-200 transition-colors">
+                                    {expandedFolders[folder.id] ? <ChevronDown size={16} strokeWidth={2.5} /> : <ChevronRight size={16} strokeWidth={2.5} />}
+                                </button>
+                                <FolderIcon size={16} className="text-[#1E5A7A]" />
+                                <span className="group-hover:text-[#1E5A7A] transition-colors">{folder.name}</span>
                             </div>
                             <div className="flex-1 flex pointer-events-none">
                                 {timelineDays.map((_, i) => (
@@ -124,17 +173,20 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
                             </div>
                         </div>
 
-                        {/* Projects inside Folder */}
+                        {/* 🌟 2. Projects inside Folder 🌟 */}
                         {expandedFolders[folder.id] && folder.projects.map((project: any) => (
                             <div key={project.id}>
                                 {/* Project Row */}
-                                <div className="flex bg-white hover:bg-gray-50/50 transition-colors border-b border-gray-50">
-                                    <div
-                                        className="w-80 shrink-0 pl-10 pr-4 py-2 border-r border-gray-100 font-bold text-xs text-[#1E5A7A] flex items-center gap-2 cursor-pointer"
-                                        onClick={() => toggleProject(project.id)}
-                                    >
-                                        <LayoutDashboard size={14} />
-                                        {project.name}
+                                <div 
+                                    className="flex bg-white hover:bg-blue-50/30 transition-colors border-b border-gray-50 cursor-pointer group"
+                                    onClick={() => router.push(`/pmp/projects/${project.id}?view=gantt`)}
+                                >
+                                    <div className="w-80 shrink-0 pl-10 pr-4 py-2 border-r border-gray-100 font-bold text-xs text-[#1E5A7A] flex items-center gap-2">
+                                        <button onClick={(e) => toggleProject(project.id, e)} className="text-gray-400 hover:text-[#1E5A7A] p-1 rounded-md hover:bg-blue-100 transition-colors">
+                                            {expandedProjects[project.id] ? <ChevronDown size={14} strokeWidth={2.5} /> : <ChevronRight size={14} strokeWidth={2.5} />}
+                                        </button>
+                                        <LayoutDashboard size={14} className="text-gray-500 group-hover:text-[#1E5A7A] transition-colors" />
+                                        <span className="group-hover:underline">{project.name}</span>
                                     </div>
                                     <div className="flex-1 flex pointer-events-none">
                                         {timelineDays.map((_, i) => (
@@ -143,36 +195,41 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
                                     </div>
                                 </div>
 
-                                {/* 🌟 Tasks & Subtasks inside Project 🌟 */}
+                                {/* 🌟 3. Tasks & Subtasks inside Project 🌟 */}
                                 {expandedProjects[project.id] && project.tasks && (() => {
-                                    // فصل المهام الرئيسية عن الفرعية
                                     const mainTasks = project.tasks.filter((t: any) => !t.parent_task_id);
-
+                                    
                                     return mainTasks.map((mainTask: any) => {
-                                        // حسابات المهمة الرئيسية
                                         const { start: mainStart, due: mainDue } = getTaskDates(mainTask);
                                         const mainStartOffsetDays = Math.round((mainStart.getTime() - timelineStartDate.getTime()) / 86400000);
                                         const mainDurationDays = mainTask.is_milestone ? 0 : Math.round((mainDue.getTime() - mainStart.getTime()) / 86400000) + 1;
-
+                                        
                                         const mainLeftPercent = (mainStartOffsetDays / 14) * 100;
                                         const mainWidthPercent = mainTask.is_milestone ? 0 : (mainDurationDays / 14) * 100;
                                         const isMainBarVisible = !(mainLeftPercent > 100 || mainLeftPercent + mainWidthPercent < 0);
 
-                                        // جلب المهام الفرعية التابعة للمهمة دي
                                         const subtasks = project.tasks.filter((t: any) => t.parent_task_id === mainTask.id);
+                                        const hasSubtasks = subtasks.length > 0;
 
                                         return (
                                             <React.Fragment key={mainTask.id}>
                                                 {/* صف المهمة الرئيسية */}
-                                                <div className="flex h-[40px] hover:bg-gray-50 group border-b border-gray-50 last:border-0">
-                                                    <div
-                                                        className="w-80 shrink-0 pl-16 pr-4 py-2 border-r border-gray-100 font-medium text-xs text-gray-700 truncate cursor-pointer hover:text-[#1E5A7A] flex items-center gap-2"
-                                                        onClick={() => onTaskClick && onTaskClick(mainTask)}
-                                                    >
-                                                        {mainTask.is_milestone && <Flag size={12} className="text-[#B03052]" />}
-                                                        {mainTask.title}
+                                                <div 
+                                                    className="flex h-[40px] hover:bg-gray-50 group border-b border-gray-50 last:border-0 cursor-pointer"
+                                                    onClick={() => onTaskClick && onTaskClick(mainTask)}
+                                                >
+                                                    <div className="w-80 shrink-0 pl-16 pr-4 py-2 border-r border-gray-100 font-medium text-xs text-gray-700 flex items-center gap-2">
+                                                        {hasSubtasks ? (
+                                                            <button onClick={(e) => toggleTask(mainTask.id, e)} className="text-gray-400 hover:text-[#1E5A7A] p-1 rounded-md hover:bg-gray-200 transition-colors shrink-0">
+                                                                {expandedTasks[mainTask.id] ? <ChevronDown size={14} strokeWidth={2.5} /> : <ChevronRight size={14} strokeWidth={2.5} />}
+                                                            </button>
+                                                        ) : (
+                                                            <div className="w-6 shrink-0" />
+                                                        )}
+                                                        {mainTask.is_milestone && <Flag size={12} className="text-[#B03052] shrink-0" />}
+                                                        <span className="truncate group-hover:text-[#1E5A7A] transition-colors">{mainTask.title}</span>
                                                     </div>
-
+                                                    
                                                     <div className="flex-1 relative flex pointer-events-none">
                                                         {timelineDays.map((_, i) => (
                                                             <div key={i} className="flex-1 min-w-[60px] border-r border-gray-100/50 last:border-0"></div>
@@ -195,9 +252,8 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
                                                     </div>
                                                 </div>
 
-                                                {/* صفوف المهام الفرعية (Subtasks) */}
-                                                {subtasks.map((subtask: any) => {
-                                                    // حسابات المهمة الفرعية (لو عايزة ترسمي ليها بار صغير، لو مش عايزة ممكن نمسح الـ div بتاع البار)
+                                                {/* صفوف المهام الفرعية */}
+                                                {expandedTasks[mainTask.id] && hasSubtasks && subtasks.map((subtask: any) => {
                                                     const { start: subStart, due: subDue } = getTaskDates(subtask);
                                                     const subStartOffsetDays = Math.round((subStart.getTime() - timelineStartDate.getTime()) / 86400000);
                                                     const subDurationDays = Math.round((subDue.getTime() - subStart.getTime()) / 86400000) + 1;
@@ -206,22 +262,21 @@ export default function WorkspaceGanttView({ spaceId, data, isLoading, onTaskCli
                                                     const isSubBarVisible = !(subLeftPercent > 100 || subLeftPercent + subWidthPercent < 0);
 
                                                     return (
-                                                        <div key={subtask.id} className="flex h-[32px] bg-gray-50/30 hover:bg-gray-100 group border-b border-gray-50 last:border-0">
-                                                            <div
-                                                                className="w-80 shrink-0 pl-20 pr-4 py-1.5 border-r border-gray-100 font-medium text-[11px] text-gray-500 truncate cursor-pointer hover:text-[#1E5A7A] flex items-center gap-1.5"
-                                                                // 🌟 هنا بنبعت المهمة الرئيسية لما اليوزر يدوس على الساب تاسك 🌟
-                                                                onClick={() => onTaskClick && onTaskClick(mainTask)}
-                                                            >
+                                                        <div 
+                                                            key={subtask.id} 
+                                                            className="flex h-[32px] bg-gray-50/30 hover:bg-gray-100 group border-b border-gray-50 last:border-0 cursor-pointer"
+                                                            onClick={() => onTaskClick && onTaskClick(mainTask)}
+                                                        >
+                                                            <div className="w-80 shrink-0 pl-20 pr-4 py-1.5 border-r border-gray-100 font-medium text-[11px] text-gray-500 flex items-center gap-1.5">
                                                                 <CornerDownRight size={12} className="text-gray-300 shrink-0" />
-                                                                {subtask.title}
+                                                                <span className="truncate group-hover:text-[#1E5A7A] transition-colors">{subtask.title}</span>
                                                             </div>
-
+                                                            
                                                             <div className="flex-1 relative flex pointer-events-none">
                                                                 {timelineDays.map((_, i) => (
                                                                     <div key={i} className="flex-1 min-w-[60px] border-r border-gray-100/50 last:border-0"></div>
                                                                 ))}
-
-                                                                {/* رسم بار رفيع جداً وشفاف للساب تاسك عشان الشكل العام (ممكن يتمسح لو مش حاباه) */}
+                                                                
                                                                 {isSubBarVisible && (
                                                                     <div
                                                                         className="absolute top-1/2 -translate-y-1/2 flex items-center z-10 opacity-50"

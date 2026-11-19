@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Link, ChevronDown, Flag, Calendar, AlertTriangle } from 'lucide-react';
+import { Link, ChevronDown, Flag, Calendar, AlertTriangle, Info } from 'lucide-react';
 import { getStatusUI, getPriorityUI } from './TableView';
 import AssigneeSelect from './AssigneeSelect';
 import { Task } from '@/types/pmp.types';
@@ -11,12 +11,24 @@ interface Props {
     allTasks: Task[];
     statuses: string[];
     onUpdate: (taskId: string, field: string, value: any) => Promise<void>;
+    // 🌟 ضفنا التواريخ هنا عشان الـ TypeScript ميزعلش 🌟
+    projectStartDate?: string;
+    projectDueDate?: string;
 }
 
-export default function TaskProperties({ task, allTasks, statuses, onUpdate }: Props) {
+export default function TaskProperties({ task, allTasks, statuses, onUpdate, projectStartDate, projectDueDate }: Props) {
     const [isStatusOpen, setIsStatusOpen] = useState(false);
     const [isPriorityOpen, setIsPriorityOpen] = useState(false);
     const [isDependencyOpen, setIsDependencyOpen] = useState(false);
+
+    // 🌟 دوال لتجهيز التواريخ بصيغة HTML (YYYY-MM-DD) 🌟
+    const formatHTMLDate = (dateString?: string) => {
+        if (!dateString) return undefined;
+        return new Date(dateString).toISOString().split('T')[0];
+    };
+
+    const minDate = formatHTMLDate(projectStartDate);
+    const maxDate = formatHTMLDate(projectDueDate);
 
     return (
         <div className="bg-gray-50/50 p-5 rounded-2xl border border-gray-100 space-y-4">
@@ -152,6 +164,17 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate }: P
 
             {/* Dates Section */}
             <div className="mb-6 space-y-4">
+                {/* 🌟 رسالة تنبيه بحدود المشروع 🌟 */}
+                {(projectStartDate || projectDueDate) && (
+                    <div className="p-3 bg-blue-50/50 border border-blue-100 rounded-xl flex items-start gap-2">
+                        <Info size={16} className="text-blue-500 shrink-0 mt-0.5" />
+                        <p className="text-xs font-bold text-blue-800 leading-relaxed">
+                            Task dates must fall within the project timeline
+                            ({minDate || 'No Start'} to {maxDate || 'No End'}).
+                        </p>
+                    </div>
+                )}
+
                 {task.is_milestone ? (
                     <div className="flex items-center justify-between p-3 bg-[#B03052]/5 border border-[#B03052]/20 rounded-xl">
                         <label className="flex items-center gap-2 text-xs font-bold text-[#B03052] uppercase tracking-wider">
@@ -159,7 +182,9 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate }: P
                         </label>
                         <input
                             type="date"
-                            value={task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : ''}
+                            value={task.due_date ? formatHTMLDate(task.due_date) : ''}
+                            min={minDate} // 🌟 التقييد 🌟
+                            max={maxDate} // 🌟 التقييد 🌟
                             onChange={(e) => {
                                 onUpdate(task.id, 'due_date', e.target.value);
                                 onUpdate(task.id, 'start_date', e.target.value);
@@ -175,7 +200,9 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate }: P
                             </label>
                             <input
                                 type="date"
-                                value={task.start_date ? new Date(task.start_date).toISOString().split('T')[0] : ''}
+                                value={task.start_date ? formatHTMLDate(task.start_date) : ''}
+                                min={minDate} // 🌟 يمنع اختيار قبل بداية المشروع 🌟
+                                max={task.due_date ? formatHTMLDate(task.due_date) : maxDate} // 🌟 يمنع اختيار بعد نهاية التاسك أو المشروع 🌟
                                 onChange={(e) => onUpdate(task.id, 'start_date', e.target.value)}
                                 className="w-36 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-bold text-[#1F2937] focus:bg-white focus:outline-none focus:border-[#1E5A7A]"
                             />
@@ -186,7 +213,9 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate }: P
                             </label>
                             <input
                                 type="date"
-                                value={task.due_date ? new Date(task.due_date).toISOString().split('T')[0] : ''}
+                                value={task.due_date ? formatHTMLDate(task.due_date) : ''}
+                                min={task.start_date ? formatHTMLDate(task.start_date) : minDate} // 🌟 يمنع اختيار قبل بداية التاسك أو المشروع 🌟
+                                max={maxDate} // 🌟 يمنع اختيار بعد نهاية المشروع 🌟
                                 onChange={(e) => onUpdate(task.id, 'due_date', e.target.value)}
                                 className="w-36 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-sm font-bold text-[#1F2937] focus:bg-white focus:outline-none focus:border-[#1E5A7A]"
                             />

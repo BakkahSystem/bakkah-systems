@@ -25,6 +25,8 @@ export interface Project {
     status: string;
     owner_id: string;
     statuses?: string[];
+    start_date?: string;
+    due_date?: string;
 }
 
 export interface Task {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Loader2, Plus, LayoutList } from 'lucide-react';
+import { Loader2, Plus, LayoutList, Trash2 } from 'lucide-react';
 import { getPriorityUI } from './TableView';
 import { Task } from '@/types/pmp.types';
 import { PmpService } from '@/services/pmp.service';
@@ -14,15 +14,17 @@ interface KanbanProps {
     onTaskClick: (task: Task) => void;
     statuses: string[];
     onAddStatus: (status: string) => void;
+    onDeleteStatus?: (status: string) => void; // 🌟 ضفنا دالة المسح هنا 🌟
 }
 
-export default function KanbanView({ tasks, allTasks = [], isLoading, onUpdate, onTaskClick, statuses, onAddStatus }: KanbanProps) {
+export default function KanbanView({ tasks, allTasks = [], isLoading, onUpdate, onTaskClick, statuses, onAddStatus, onDeleteStatus }: KanbanProps) {
     const [isAddingColumn, setIsAddingColumn] = useState(false);
     const [newColumnName, setNewColumnName] = useState('');
     
-    // 🌟 الداتا الحقيقية للكانبن
     const [members, setMembers] = useState<any[]>([]);
     const [teams, setTeams] = useState<any[]>([]);
+
+    const baseStatuses = ['To Do', 'In Progress', 'Done']; // 🌟 الحالات الأساسية اللي مينفعش تتمسح 🌟
 
     useEffect(() => {
         const fetchAssignees = async () => {
@@ -77,11 +79,28 @@ export default function KanbanView({ tasks, allTasks = [], isLoading, onUpdate, 
         <div className="flex gap-6 overflow-x-auto pb-4 hide-scrollbar min-h-[500px] animate-fade-in-up items-start">
             {statuses.map((column: string) => {
                 const columnTasks = tasks.filter((t) => t.status === column);
+                const isCustomColumn = !baseStatuses.includes(column); // هل ده سكشن مضاف؟
+
                 return (
-                    <div key={column} className="flex-1 min-w-[320px] bg-gray-50/80 rounded-3xl p-5 border border-gray-100 flex flex-col transition-colors hover:bg-gray-50" onDragOver={handleDragOver} onDrop={(e) => handleDrop(e, column)}>
+                    // 🌟 ضفنا group/column عشان لما نقف على العمود يظهر زرار المسح 🌟
+                    <div key={column} className="flex-1 min-w-[320px] bg-gray-50/80 rounded-3xl p-5 border border-gray-100 flex flex-col transition-colors hover:bg-gray-50 group/column" onDragOver={handleDragOver} onDrop={(e) => handleDrop(e, column)}>
                         <div className="flex items-center justify-between mb-5 px-1">
                             <h3 className="font-black text-[#1F2937] text-sm uppercase tracking-wider">{column}</h3>
-                            <span className="bg-white text-gray-500 text-xs font-bold px-3 py-1 rounded-full border border-gray-200 shadow-sm">{columnTasks.length}</span>
+                            <div className="flex items-center gap-2">
+                                {/* 🌟 زرار المسح يظهر لو السكشن مضاف + فاضي 🌟 */}
+                                {isCustomColumn && columnTasks.length === 0 && onDeleteStatus && (
+                                    <button 
+                                        onClick={() => onDeleteStatus(column)} 
+                                        className="opacity-0 group-hover/column:opacity-100 p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                        title="Delete Section"
+                                    >
+                                        <Trash2 size={14} strokeWidth={2.5} />
+                                    </button>
+                                )}
+                                <span className="bg-white text-gray-500 text-xs font-bold px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                                    {columnTasks.length}
+                                </span>
+                            </div>
                         </div>
 
                         <div className="flex flex-col gap-3 flex-1">
@@ -113,7 +132,6 @@ export default function KanbanView({ tasks, allTasks = [], isLoading, onUpdate, 
                                             <div className="flex items-center gap-2">
                                                 {getPriorityUI(task.priority)}
                                                 
-                                                {/* 🌟 عرض أول حرفين 🌟 */}
                                                 {task.team_id && team ? (
                                                     <div className="w-7 h-7 rounded-md bg-[#1E5A7A]/10 text-[#1E5A7A] flex items-center justify-center text-[10px] font-black border border-white shadow-sm" title={team.name}>
                                                         {getInitials(team.name)}
