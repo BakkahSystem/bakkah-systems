@@ -1,11 +1,8 @@
-// app/(main)/pmp/folders/[folderId]/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'next/navigation';
-import { List, LayoutTemplate, CalendarDays, FolderOpen, Loader2 } from 'lucide-react';
-import { PmpService } from '@/services/pmp.service';
-
+import React from 'react';
+import { List, LayoutTemplate, CalendarDays, FolderOpen, Loader2, LineChart } from 'lucide-react';
+import { useFolderPage, FolderViewType } from '@/hooks/pmp/useFolderPage';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
 import WorkspaceGanttView from '@/components/pmp/workspace/WorkspaceGanttView';
 import WorkspaceTableView from '@/components/pmp/workspace/WorkspaceTableView';
@@ -13,177 +10,98 @@ import FolderOverview from '@/components/pmp/workspace/FolderOverview';
 import WorkspaceCalendarView from '@/components/pmp/workspace/WorkspaceCalendarView';
 import WorkspaceKanbanView from '@/components/pmp/workspace/WorkspaceKanbanView';
 import WorkspaceMetricsView from '@/components/pmp/workspace/WorkspaceMetricsView';
-import { LineChart } from 'lucide-react'; // ضيفيها مع باقي الأيقونات اللي فوق
-
-type ViewType = 'overview' | 'table' | 'kanban' | 'gantt' | 'calendar' | 'metrics';
 
 export default function FolderPage() {
-    const params = useParams();
-    const folderId = params.folderId as string;
+    const f = useFolderPage();
 
-    const [folder, setFolder] = useState<any>(null);
-    const [masterData, setMasterData] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedTask, setSelectedTask] = useState<any>(null);
-    const [activeView, setActiveView] = useState<ViewType>('overview');
-    const [isStateLoaded, setIsStateLoaded] = useState(false);
-
-    useEffect(() => {
-        const savedView = localStorage.getItem('pmp_saved_space_view') as ViewType;
-        if (savedView) setActiveView(savedView);
-        setIsStateLoaded(true);
-    }, []);
-
-    const handleViewChange = (view: ViewType) => {
-        setActiveView(view);
-        localStorage.setItem('pmp_saved_space_view', view);
-    };
-
-    const fetchData = async (isInitialLoad = false) => {
-        if (isInitialLoad) setIsLoading(true);
-        try {
-            const data = await PmpService.getFolderMasterGantt(folderId);
-            setMasterData(data);
-            if (data && data.length > 0) {
-                // حفظنا الـ space_id عشان نحتاجه في إنشاء المشروع
-                setFolder({ id: data[0].id, name: data[0].name, space_id: data[0].space_id });
-            }
-        } catch (error) {
-            console.error("Error fetching folder data:", error);
-        } finally {
-            if (isInitialLoad) setIsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        if (folderId) fetchData(true);
-    }, [folderId]);
-
-    useEffect(() => {
-        if (selectedTask && masterData.length > 0) {
-            const allCurrentTasks = masterData.flatMap(folder => folder.projects?.flatMap((p: any) => p.tasks || []) || []);
-            const updatedTask = allCurrentTasks.find(t => t.id === selectedTask.id);
-            if (updatedTask && JSON.stringify(updatedTask) !== JSON.stringify(selectedTask)) {
-                setSelectedTask(updatedTask);
-            }
-            if (!updatedTask) setSelectedTask(null);
-        }
-    }, [masterData, selectedTask]);
-
-    // 🌟 دوال الإضافة الجديدة في الخلفية 🌟
-    const handleUpdateTask = async (taskId: string, field: string, value: any) => {
-        try {
-            await PmpService.updateTask(taskId, { [field]: value });
-            fetchData();
-        } catch (error) { console.error(error); }
-    };
-
-    const handleCreateProject = async (folderId: string, name: string) => {
-        try {
-            await PmpService.createProject({ name, folder_id: folderId, space_id: folder?.space_id });
-            fetchData();
-        } catch (error) { console.error(error); }
-    };
-
-    const handleUpdateProject = async (projectId: string, field: string, value: string) => {
-        try {
-            // تحديث محلي سريع لو عايزة تتجنبي الوميض (optimistic update)
-            setMasterData(prev => prev.map(folder => ({
-                ...folder,
-                projects: folder.projects?.map((p: any) => p.id === projectId ? { ...p, [field]: value } : p)
-            })));
-
-            await PmpService.updateProject(projectId, { [field]: value });
-            fetchData();
-        } catch (error) {
-            console.error("Error updating project:", error);
-            fetchData(); // تراجع لو فشل
-        }
-    };
-
-    const handleCreateTask = async (projectId: string, title: string) => {
-        try {
-            await PmpService.createTask({ title, project_id: projectId, status: 'To Do', priority: 'Medium' });
-            fetchData();
-        } catch (error) { console.error(error); }
-    };
-
-    const handleCreateSubtask = async (parentTaskId: string, projectId: string, title: string) => {
-        try {
-            await PmpService.createTask({ title, project_id: projectId, parent_task_id: parentTaskId, status: 'To Do', priority: 'Medium' });
-            fetchData();
-        } catch (error) { console.error(error); }
-    };
+    const tabs: { id: FolderViewType; label: string; icon?: React.ReactNode }[] = [
+        { id: 'overview', label: 'Overview' },
+        { id: 'table', label: 'Table', icon: <List size={16} strokeWidth={2.5} /> },
+        { id: 'kanban', label: 'Kanban', icon: <LayoutTemplate size={16} strokeWidth={2.5} /> },
+        { id: 'gantt', label: 'Folder Gantt', icon: <CalendarDays size={16} strokeWidth={2.5} /> },
+        { id: 'calendar', label: 'Calendar', icon: <CalendarDays size={16} strokeWidth={2.5} /> },
+        { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
+    ];
 
     const renderActiveView = () => {
-        switch (activeView) {
+        switch (f.activeView) {
             case 'overview':
-                return <FolderOverview data={masterData} folder={folder} />;
+                return <FolderOverview data={f.masterData} folder={f.folder} />;
             case 'table':
                 return (
                     <WorkspaceTableView
-                        data={masterData}
-                        isLoading={isLoading}
-                        onTaskClick={setSelectedTask}
-                        onUpdateTask={handleUpdateTask}
-                        onCreateProject={handleCreateProject}
-                        onCreateTask={handleCreateTask}
-                        onCreateSubtask={handleCreateSubtask}
+                        data={f.masterData}
+                        isLoading={f.isLoading}
+                        onTaskClick={f.setSelectedTask}
+                        onUpdateTask={f.handleUpdateTask}
+                        onCreateProject={f.handleCreateProject}
+                        onCreateTask={f.handleCreateTask}
+                        onCreateSubtask={f.handleCreateSubtask}
                     />
                 );
             case 'kanban':
-                return <WorkspaceKanbanView data={masterData} isLoading={isLoading} onUpdateProject={handleUpdateProject} />;
+                return <WorkspaceKanbanView data={f.masterData} isLoading={f.isLoading} onUpdateProject={f.handleUpdateProject} />;
             case 'gantt':
-                return <WorkspaceGanttView data={masterData} spaceId={folderId} isLoading={isLoading} onTaskClick={setSelectedTask} />;
+                return <WorkspaceGanttView data={f.masterData} spaceId={f.folderId} isLoading={f.isLoading} onTaskClick={f.setSelectedTask} />;
             case 'calendar':
-                return <WorkspaceCalendarView data={masterData} isLoading={isLoading} />;
+                return <WorkspaceCalendarView data={f.masterData} isLoading={f.isLoading} />;
             case 'metrics':
-                return <WorkspaceMetricsView data={masterData} isLoading={isLoading} />;
+                return <WorkspaceMetricsView data={f.masterData} isLoading={f.isLoading} />;
             default:
-                return <div className="bg-white rounded-3xl p-10 text-center text-gray-500 border border-gray-100">This view is under construction.</div>;
+                return <div className="bg-[#111827] rounded-3xl p-10 text-center text-slate-400 border border-white/[0.08]">This view is under construction.</div>;
         }
     };
 
-    if (!isStateLoaded) {
-        return <div className="flex justify-center items-center h-[calc(100vh-100px)]"><Loader2 className="w-10 h-10 text-[#1E5A7A] animate-spin" /></div>;
+    if (!f.isStateLoaded) {
+        return <div className="flex justify-center items-center h-[calc(100vh-140px)]"><Loader2 className="w-10 h-10 text-[#38BDF8] animate-spin" /></div>;
     }
 
     return (
         <div className="space-y-6 animate-fade-in-up">
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
-                <div className="flex items-center gap-3 mb-2">
-                    <div className="p-2 bg-blue-50 text-[#1E5A7A] rounded-lg"><FolderOpen size={24} strokeWidth={2.5} /></div>
-                    <h1 className="text-3xl font-black text-[#1F2937] tracking-tight">{folder ? folder.name : 'Loading Folder...'}</h1>
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#131C2E] via-[#111827] to-[#0E1422] p-7 rounded-3xl border border-white/[0.08] shadow-xl">
+                <div className="pointer-events-none absolute -right-12 -top-12 w-56 h-56 bg-[#1E5A7A]/20 blur-[90px] rounded-full" />
+                <div className="relative z-10 flex items-center gap-3.5 mb-2">
+                    <div className="p-2.5 bg-[#1E5A7A]/25 border border-[#38BDF8]/25 text-[#38BDF8] rounded-xl">
+                        <FolderOpen size={22} strokeWidth={2.5} />
+                    </div>
+                    <h1 className="text-2xl md:text-3xl font-black text-slate-100 tracking-tight">
+                        {f.folder ? f.folder.name : 'Loading Folder...'}
+                    </h1>
                 </div>
-                <p className="text-gray-500 font-medium text-sm max-w-2xl leading-relaxed mb-6">Manage projects and tasks inside this folder.</p>
+                <p className="relative z-10 text-slate-400 font-medium text-sm max-w-2xl leading-relaxed">
+                    Manage projects and tasks inside this folder.
+                </p>
             </div>
 
-            <div className="flex items-center gap-2 border-b border-gray-200 pb-px overflow-x-auto hide-scrollbar">
-                <button onClick={() => handleViewChange('overview')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'overview' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}>Overview</button>
-                <button onClick={() => handleViewChange('table')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'table' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}><List size={18} strokeWidth={2.5} /> Table</button>
-                <button onClick={() => handleViewChange('kanban')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'kanban' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}><LayoutTemplate size={18} strokeWidth={2.5} /> Kanban</button>
-                <button onClick={() => handleViewChange('gantt')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'gantt' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}><CalendarDays size={18} strokeWidth={2.5} /> Folder Gantt</button>
-                <button onClick={() => handleViewChange('calendar')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'calendar' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}><CalendarDays size={18} strokeWidth={2.5} /> Calendar</button>
-                <button onClick={() => handleViewChange('metrics')} className={`flex items-center gap-2 px-5 py-3.5 text-sm font-bold transition-all border-b-2 whitespace-nowrap ${activeView === 'metrics' ? 'border-[#1E5A7A] text-[#1E5A7A]' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50 rounded-t-xl'}`}><LineChart size={18} strokeWidth={2.5} /> Metrics</button>
+            <div className="flex items-center gap-1.5 border-b border-white/[0.08] pb-px overflow-x-auto hide-scrollbar">
+                {tabs.map(tab => (
+                    <button
+                        key={tab.id}
+                        onClick={() => f.handleViewChange(tab.id)}
+                        className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-all border-b-2 whitespace-nowrap rounded-t-xl ${
+                            f.activeView === tab.id
+                                ? 'border-[#38BDF8] text-[#38BDF8] bg-[#1E5A7A]/15'
+                                : 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                        }`}
+                    >
+                        {tab.icon}
+                        {tab.label}
+                    </button>
+                ))}
             </div>
 
             <div>{renderActiveView()}</div>
 
             <TaskDetailsSidebar
-                task={selectedTask}
-                isOpen={!!selectedTask}
-                onClose={() => setSelectedTask(null)}
-                onUpdate={handleUpdateTask}
-                onDelete={async (taskId: string) => {
-                    try {
-                        await PmpService.deleteTask(taskId);
-                        setSelectedTask(null);
-                        fetchData();
-                    } catch (error) { console.error(error); }
-                }}
+                task={f.selectedTask}
+                isOpen={!!f.selectedTask}
+                onClose={() => f.setSelectedTask(null)}
+                onUpdate={f.handleUpdateTask}
+                onDelete={f.handleDeleteTask}
                 statuses={['To Do', 'In Progress', 'Done']}
-                allTasks={masterData.flatMap(f => f.projects?.flatMap((p: any) => p.tasks || []) || [])}
-                refreshTasks={fetchData}
+                allTasks={f.masterData.flatMap(folder => folder.projects?.flatMap((p: any) => p.tasks || []) || [])}
+                refreshTasks={f.fetchData}
+                projects={f.masterData.flatMap(folder => folder.projects || [])}
             />
         </div>
     );

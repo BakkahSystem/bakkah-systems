@@ -1,11 +1,10 @@
-// components/pmp/workspace/WorkspaceTableView.tsx
 'use client';
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, ChevronRight, ChevronDown, Folder as FolderIcon, LayoutDashboard, CornerDownRight, Plus } from 'lucide-react';
-// 🌟 استدعاء المكون المشترك 🌟
-import TaskRow, { getStatusUI, getPriorityUI } from '@/components/pmp/shared/TaskRow';
+import { ChevronRight, ChevronDown, Folder as FolderIcon, LayoutDashboard, CornerDownRight, Plus } from 'lucide-react';
+import TaskRow from '@/components/pmp/shared/TaskRow';
+import { TableSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpdateTask, onCreateFolder, onCreateProject, onCreateTask, onCreateSubtask }: any) {
     const router = useRouter();
@@ -27,7 +26,7 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
 
         if (savedFolders) setExpandedFolders(JSON.parse(savedFolders));
         else if (data.length > 0) setExpandedFolders({ [data[0].id]: true });
-        
+
         if (savedProjects) setExpandedProjects(JSON.parse(savedProjects));
         if (savedTasks) setExpandedTasks(JSON.parse(savedTasks));
 
@@ -42,7 +41,7 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
             return newState;
         });
     };
-    
+
     const toggleProject = (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
         setExpandedProjects(prev => {
@@ -51,7 +50,7 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
             return newState;
         });
     };
-    
+
     const toggleTask = (id: string, e: React.MouseEvent) => {
         e.stopPropagation();
         setExpandedTasks(prev => {
@@ -62,15 +61,14 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
     };
 
     if (isLoading || !isStateLoaded) {
-        return <div className="flex justify-center p-10 bg-white rounded-3xl border border-gray-100"><Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" /></div>;
+        return <TableSkeleton />;
     }
 
-    // statuses default fallback
     const statuses = ['To Do', 'In Progress', 'Done'];
 
     return (
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 pb-2 overflow-hidden select-none">
-            <div className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-gray-100 bg-[#F8FAFC]/80 text-xs font-extrabold text-gray-500 uppercase tracking-wider">
+        <div className="bg-[#111827] rounded-3xl border border-white/[0.08] shadow-xl pb-2 overflow-hidden select-none">
+            <div className="grid grid-cols-12 gap-4 px-6 py-4 border-b border-white/[0.08] bg-[#131C2E] text-[11px] font-extrabold text-slate-400 uppercase tracking-widest">
                 <div className="col-span-5 md:col-span-5">Name</div>
                 <div className="col-span-2 md:col-span-2">Assignee</div>
                 <div className="col-span-3 md:col-span-2">Status</div>
@@ -81,14 +79,14 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
             <div className="flex flex-col">
                 {data.map((folder: any) => (
                     <div key={folder.id}>
-                        <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-gray-50 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors items-center group" onClick={() => router.push(`/pmp/folders/${folder.id}?view=table`)}>
+                        <div className="grid grid-cols-12 gap-4 px-6 py-3 bg-[#131C2E]/60 border-b border-white/[0.06] cursor-pointer hover:bg-[#172238] transition-colors items-center group" onClick={() => router.push(`/pmp/folders/${folder.id}?view=table`)}>
                             <div className="col-span-12 flex items-center gap-2">
-                                <button onClick={(e) => toggleFolder(folder.id, e)} className="text-gray-400 hover:text-[#1E5A7A] p-1 rounded-md hover:bg-gray-200 transition-colors">
-                                    {expandedFolders[folder.id] ? <ChevronDown size={16} strokeWidth={2.5} /> : <ChevronRight size={16} strokeWidth={2.5} />}
+                                <button onClick={(e) => toggleFolder(folder.id, e)} className="text-slate-400 hover:text-[#38BDF8] p-1 rounded-md hover:bg-white/[0.06] transition-colors">
+                                    {expandedFolders[folder.id] ? <ChevronDown size={15} strokeWidth={2.5} /> : <ChevronRight size={15} strokeWidth={2.5} />}
                                 </button>
-                                <FolderIcon size={16} className="text-[#1E5A7A]" />
-                                <span className="font-black text-sm text-[#1F2937] group-hover:text-[#1E5A7A] transition-colors">{folder.name}</span>
-                                <span className="text-xs font-bold text-gray-400 ml-2">({folder.projects?.length || 0} Projects)</span>
+                                <FolderIcon size={15} className="text-[#38BDF8]" />
+                                <span className="font-black text-sm text-slate-100 group-hover:text-[#38BDF8] transition-colors">{folder.name}</span>
+                                <span className="text-xs font-bold text-slate-500 ml-2">({folder.projects?.length || 0} Projects)</span>
                             </div>
                         </div>
 
@@ -98,14 +96,14 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
                                     const mainTasksCount = project.tasks ? project.tasks.filter((t: any) => !t.parent_task_id).length : 0;
                                     return (
                                         <div key={project.id}>
-                                            <div className="grid grid-cols-12 gap-4 px-6 py-2.5 bg-white border-b border-gray-50 cursor-pointer hover:bg-blue-50/30 transition-colors items-center group" onClick={() => router.push(`/pmp/projects/${project.id}?view=table`)}>
+                                            <div className="grid grid-cols-12 gap-4 px-6 py-2.5 bg-[#0E1422]/60 border-b border-white/[0.05] cursor-pointer hover:bg-[#1E5A7A]/15 transition-colors items-center group" onClick={() => router.push(`/pmp/projects/${project.id}?view=table`)}>
                                                 <div className="col-span-12 flex items-center gap-2 pl-6">
-                                                    <button onClick={(e) => toggleProject(project.id, e)} className="text-gray-400 hover:text-[#1E5A7A] p-1 rounded-md hover:bg-blue-100 transition-colors">
+                                                    <button onClick={(e) => toggleProject(project.id, e)} className="text-slate-400 hover:text-[#38BDF8] p-1 rounded-md hover:bg-white/[0.06] transition-colors">
                                                         {expandedProjects[project.id] ? <ChevronDown size={14} strokeWidth={2.5} /> : <ChevronRight size={14} strokeWidth={2.5} />}
                                                     </button>
-                                                    <LayoutDashboard size={14} className="text-gray-500 group-hover:text-[#1E5A7A] transition-colors" />
-                                                    <span className="font-bold text-[13px] text-[#1E5A7A] group-hover:underline">{project.name}</span>
-                                                    <span className="text-[11px] font-bold text-gray-400 ml-2">({mainTasksCount} Tasks)</span>
+                                                    <LayoutDashboard size={14} className="text-slate-400 group-hover:text-[#38BDF8] transition-colors" />
+                                                    <span className="font-bold text-[13px] text-[#38BDF8] group-hover:underline">{project.name}</span>
+                                                    <span className="text-[11px] font-bold text-slate-500 ml-2">({mainTasksCount} Tasks)</span>
                                                 </div>
                                             </div>
 
@@ -115,18 +113,17 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
                                                         const subtasks = project.tasks.filter((t: any) => t.parent_task_id === mainTask.id);
                                                         return (
                                                             <React.Fragment key={mainTask.id}>
-                                                                {/* 🌟 استخدام المكون المشترك 🌟 */}
                                                                 <TaskRow task={mainTask} hasSubtasks={subtasks.length > 0} isExpanded={expandedTasks[mainTask.id]} onToggleExpand={(e: any) => toggleTask(mainTask.id, e)} onUpdate={onUpdateTask} onClick={() => onTaskClick && onTaskClick(mainTask)} statuses={statuses} />
-                                                                
+
                                                                 {expandedTasks[mainTask.id] && (
-                                                                    <div className="bg-gray-50/30">
+                                                                    <div className="bg-[#0B0F1A]/50">
                                                                         {subtasks.map((subtask: any) => (
                                                                             <TaskRow key={subtask.id} task={subtask} isSubtask={true} onUpdate={onUpdateTask} onClick={() => onTaskClick && onTaskClick(mainTask)} statuses={statuses} />
                                                                         ))}
-                                                                        <form onSubmit={(e) => { e.preventDefault(); if (newSubtaskTitles[mainTask.id] && onCreateSubtask) { onCreateSubtask(mainTask.id, project.id, newSubtaskTitles[mainTask.id]); setNewSubtaskTitles({...newSubtaskTitles, [mainTask.id]: ''}); } }} className="grid grid-cols-12 gap-4 px-6 py-2.5 items-center group border-b border-gray-50">
+                                                                        <form onSubmit={(e) => { e.preventDefault(); if (newSubtaskTitles[mainTask.id] && onCreateSubtask) { onCreateSubtask(mainTask.id, project.id, newSubtaskTitles[mainTask.id]); setNewSubtaskTitles({ ...newSubtaskTitles, [mainTask.id]: '' }); } }} className="grid grid-cols-12 gap-4 px-6 py-2.5 items-center group border-b border-white/[0.05]">
                                                                             <div className="col-span-12 flex items-center gap-2 pl-24">
-                                                                                <CornerDownRight size={14} className="text-[#1E5A7A]/50 shrink-0" />
-                                                                                <input type="text" value={newSubtaskTitles[mainTask.id] || ''} onChange={e => setNewSubtaskTitles({...newSubtaskTitles, [mainTask.id]: e.target.value})} placeholder="Add subtask... (Press Enter)" className="text-xs font-bold text-[#1E5A7A] bg-transparent border-none outline-none focus:ring-0 w-full placeholder-[#1E5A7A]/30" />
+                                                                                <CornerDownRight size={14} className="text-[#38BDF8]/60 shrink-0" />
+                                                                                <input type="text" value={newSubtaskTitles[mainTask.id] || ''} onChange={e => setNewSubtaskTitles({ ...newSubtaskTitles, [mainTask.id]: e.target.value })} placeholder="Add subtask... (Press Enter)" className="text-xs font-bold text-[#38BDF8] bg-transparent border-none outline-none focus:ring-0 w-full placeholder-slate-600" />
                                                                             </div>
                                                                         </form>
                                                                     </div>
@@ -135,10 +132,10 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
                                                         );
                                                     })}
 
-                                                    <form onSubmit={(e) => { e.preventDefault(); if (newTaskNames[project.id]) { onCreateTask(project.id, newTaskNames[project.id]); setNewTaskNames({...newTaskNames, [project.id]: ''}); } }} className="grid grid-cols-12 gap-4 px-6 py-2 items-center bg-white border-b border-gray-50/50">
+                                                    <form onSubmit={(e) => { e.preventDefault(); if (newTaskNames[project.id]) { onCreateTask(project.id, newTaskNames[project.id]); setNewTaskNames({ ...newTaskNames, [project.id]: '' }); } }} className="grid grid-cols-12 gap-4 px-6 py-2.5 items-center bg-transparent border-b border-white/[0.05]">
                                                         <div className="col-span-12 flex items-center gap-2 pl-12">
-                                                            <Plus size={14} className="text-gray-400 shrink-0" />
-                                                            <input type="text" value={newTaskNames[project.id] || ''} onChange={e => setNewTaskNames({...newTaskNames, [project.id]: e.target.value})} placeholder="Add new task... (Press Enter)" className="text-xs font-bold text-[#1F2937] bg-transparent border-none outline-none focus:ring-0 w-full placeholder-gray-300" />
+                                                            <Plus size={14} className="text-slate-500 shrink-0" />
+                                                            <input type="text" value={newTaskNames[project.id] || ''} onChange={e => setNewTaskNames({ ...newTaskNames, [project.id]: e.target.value })} placeholder="Add new task... (Press Enter)" className="text-xs font-bold text-slate-200 bg-transparent border-none outline-none focus:ring-0 w-full placeholder-slate-600" />
                                                         </div>
                                                     </form>
                                                 </>
@@ -147,10 +144,10 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
                                     );
                                 })}
 
-                                <form onSubmit={(e) => { e.preventDefault(); if (newProjectNames[folder.id]) { onCreateProject(folder.id, newProjectNames[folder.id]); setNewProjectNames({...newProjectNames, [folder.id]: ''}); } }} className="grid grid-cols-12 gap-4 px-6 py-2 items-center bg-blue-50/10 border-b border-gray-50">
+                                <form onSubmit={(e) => { e.preventDefault(); if (newProjectNames[folder.id]) { onCreateProject(folder.id, newProjectNames[folder.id]); setNewProjectNames({ ...newProjectNames, [folder.id]: '' }); } }} className="grid grid-cols-12 gap-4 px-6 py-2.5 items-center bg-[#1E5A7A]/10 border-b border-white/[0.05]">
                                     <div className="col-span-12 flex items-center gap-2 pl-6">
-                                        <Plus size={14} className="text-[#1E5A7A]/50 shrink-0" />
-                                        <input type="text" value={newProjectNames[folder.id] || ''} onChange={e => setNewProjectNames({...newProjectNames, [folder.id]: e.target.value})} placeholder="Add new project... (Press Enter)" className="text-[13px] font-bold text-[#1E5A7A] bg-transparent border-none outline-none focus:ring-0 w-full placeholder-[#1E5A7A]/30" />
+                                        <Plus size={14} className="text-[#38BDF8]/60 shrink-0" />
+                                        <input type="text" value={newProjectNames[folder.id] || ''} onChange={e => setNewProjectNames({ ...newProjectNames, [folder.id]: e.target.value })} placeholder="Add new project... (Press Enter)" className="text-[13px] font-bold text-[#38BDF8] bg-transparent border-none outline-none focus:ring-0 w-full placeholder-slate-600" />
                                     </div>
                                 </form>
                             </>
@@ -159,11 +156,10 @@ export default function WorkspaceTableView({ data, isLoading, onTaskClick, onUpd
                 ))}
             </div>
 
-            {/* 🌟 إضافة فولدر في المساحة 🌟 */}
             {onCreateFolder && (
-                <form onSubmit={(e) => { e.preventDefault(); if(newFolderTitle.trim()) { onCreateFolder(newFolderTitle); setNewFolderTitle(''); } }} className="px-6 py-4 border-t border-gray-100 flex items-center gap-2 hover:bg-gray-50">
-                    <Plus size={16} className="text-[#1E5A7A]/50" />
-                    <input type="text" value={newFolderTitle} onChange={e => setNewFolderTitle(e.target.value)} placeholder="Add new folder to workspace..." className="text-sm font-black text-[#1E5A7A] bg-transparent border-none outline-none w-full placeholder-[#1E5A7A]/40" />
+                <form onSubmit={(e) => { e.preventDefault(); if (newFolderTitle.trim()) { onCreateFolder(newFolderTitle); setNewFolderTitle(''); } }} className="px-6 py-4 border-t border-white/[0.06] flex items-center gap-2 hover:bg-white/[0.03]">
+                    <Plus size={16} className="text-[#38BDF8]/60" />
+                    <input type="text" value={newFolderTitle} onChange={e => setNewFolderTitle(e.target.value)} placeholder="Add new folder to workspace..." className="text-sm font-black text-[#38BDF8] bg-transparent border-none outline-none w-full placeholder-slate-500" />
                 </form>
             )}
         </div>

@@ -8,7 +8,7 @@ import { Task } from '@/types/pmp.types';
 interface Props {
     task: Task;
     subtasks: Task[];
-    onSubtaskCreated: () => void; // دي بتعمل Refresh للداتا في الأب (TaskDetailsSidebar)
+    onSubtaskCreated: () => void;
     onUpdateSubtask: (subtaskId: string, status: string) => void;
 }
 
@@ -31,7 +31,7 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                 priority: 'Medium'
             });
             setTitle('');
-            onSubtaskCreated(); // تحديث القائمة
+            onSubtaskCreated();
         } catch (error) {
             console.error("Error creating subtask:", error);
         } finally {
@@ -49,12 +49,11 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
         }
     };
 
-    // 🌟 دالة حذف المهمة الفرعية 🌟
     const handleDeleteSubtask = async (subtaskId: string) => {
         setDeletingId(subtaskId);
         try {
             await PmpService.deleteTask(subtaskId);
-            onSubtaskCreated(); // بننادي دالة الريفريش عشان الشاشة تتحدث
+            onSubtaskCreated();
         } catch (error) {
             console.error("Error deleting subtask:", error);
         } finally {
@@ -66,18 +65,18 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
     const progressPercent = subtasks.length > 0 ? Math.round((completedCount / subtasks.length) * 100) : 0;
 
     return (
-        <div className="mt-8 pt-6 border-t border-gray-100">
+        <div className="pt-6 border-t border-white/[0.08]">
             <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                    <CheckSquare size={18} className="text-[#1E5A7A]" />
-                    <h3 className="font-extrabold text-[#1F2937]">Subtasks</h3>
+                    <CheckSquare size={16} className="text-[#38BDF8]" />
+                    <h3 className="font-extrabold text-sm text-slate-200">Subtasks</h3>
                 </div>
-                <span className="text-xs font-bold text-gray-400">{completedCount} of {subtasks.length} ({progressPercent}%)</span>
+                <span className="text-xs font-bold text-slate-400">{completedCount} of {subtasks.length} ({progressPercent}%)</span>
             </div>
 
             {subtasks.length > 0 && (
-                <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden mb-4">
-                    <div className="h-full bg-[#1E5A7A] rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
+                <div className="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden mb-4">
+                    <div className="h-full bg-gradient-to-r from-[#1E5A7A] to-[#38BDF8] rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} />
                 </div>
             )}
 
@@ -85,13 +84,13 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                 {subtasks.map((sub) => {
                     const isDone = sub.status === 'Done';
                     return (
-                        <div key={sub.id} className="flex items-center justify-between p-2.5 bg-gray-50 hover:bg-gray-100/80 rounded-xl border border-gray-100 transition-colors group">
+                        <div key={sub.id} className="flex items-center justify-between p-2.5 bg-[#131C2E]/70 hover:bg-[#131C2E] rounded-xl border border-white/[0.07] transition-colors group">
                             <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                 <button
                                     onClick={() => onUpdateSubtask(sub.id, isDone ? 'To Do' : 'Done')}
-                                    className="text-gray-400 hover:text-[#1E5A7A] transition-colors shrink-0"
+                                    className="text-slate-500 hover:text-[#38BDF8] transition-colors shrink-0"
                                 >
-                                    {isDone ? <CheckCircle2 size={16} className="text-green-600" /> : <Circle size={16} />}
+                                    {isDone ? <CheckCircle2 size={16} className="text-emerald-400" /> : <Circle size={16} />}
                                 </button>
 
                                 <input
@@ -103,19 +102,18 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                                         }
                                     }}
                                     onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            e.currentTarget.blur();
-                                        }
+                                        if (e.key === 'Enter') e.currentTarget.blur();
                                     }}
-                                    className={`w-full bg-transparent border-none focus:ring-0 p-0 text-sm font-bold truncate outline-none ${isDone ? 'line-through text-gray-400' : 'text-[#1F2937] focus:text-[#1E5A7A]'}`}
+                                    className={`w-full bg-transparent border-none focus:ring-0 p-0 text-sm font-bold truncate outline-none ${
+                                        isDone ? 'line-through text-slate-500' : 'text-slate-200 focus:text-[#38BDF8]'
+                                    }`}
                                 />
                             </div>
 
-                            {/* 🌟 زر الحذف يظهر عند الـ Hover 🌟 */}
                             <button
                                 onClick={() => handleDeleteSubtask(sub.id)}
                                 disabled={deletingId === sub.id}
-                                className="opacity-0 group-hover:opacity-100 p-1.5 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-all shrink-0 ml-2"
+                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all shrink-0 ml-2"
                                 title="Delete subtask"
                             >
                                 {deletingId === sub.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
@@ -131,12 +129,12 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="Add a subtask..."
-                    className="flex-1 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs font-bold text-[#1F2937] focus:outline-none focus:border-[#1E5A7A] transition-all"
+                    className="flex-1 px-3.5 py-2.5 bg-[#0B0F1A] border border-white/[0.1] rounded-xl text-xs font-bold text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#38BDF8] transition-all"
                 />
                 <button
                     type="submit"
                     disabled={!title.trim() || isCreating}
-                    className="p-2 bg-[#1E5A7A] hover:bg-[#154560] disabled:bg-gray-200 text-white rounded-xl transition-colors"
+                    className="p-2.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] disabled:bg-white/[0.06] disabled:text-slate-500 text-white rounded-xl transition-colors"
                 >
                     {isCreating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                 </button>

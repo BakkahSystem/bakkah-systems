@@ -9,7 +9,7 @@ import Link from 'next/link';
 export default function InvitationPage() {
     const params = useParams();
     const router = useRouter();
-    const tokenId = params.id as string; // الـ Token اللي جاي من اللينك
+    const tokenId = params.id as string;
 
     const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
     const [message, setMessage] = useState('');
@@ -20,8 +20,7 @@ export default function InvitationPage() {
             await PmpService.respondToInvitation(tokenId, action);
             setStatus('success');
             setMessage(action === 'accept' ? 'Welcome to the workspace!' : 'Invitation declined.');
-            
-            // لو قبل الدعوة، نوديه على الداشبورد بعد ثانيتين
+
             if (action === 'accept') {
                 setTimeout(() => router.push('/pmp'), 2000);
             }
@@ -32,29 +31,28 @@ export default function InvitationPage() {
     };
 
     return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-            <div className="bg-white rounded-3xl shadow-xl w-full max-w-md p-8 text-center border border-gray-100 animate-fade-in-up">
-                
-                <div className="w-20 h-20 bg-blue-50 text-[#1E5A7A] rounded-full flex items-center justify-center mx-auto mb-6 shadow-sm">
-                    <MailOpen size={40} strokeWidth={2} />
+        <div className="min-h-screen flex items-center justify-center bg-[#0B0F1A] p-4">
+            <div className="bg-[#131C2E] rounded-3xl shadow-2xl w-full max-w-md p-8 text-center border border-white/[0.1] animate-fade-in-up">
+                <div className="w-20 h-20 bg-[#1E5A7A]/25 border border-[#38BDF8]/30 text-[#38BDF8] rounded-full flex items-center justify-center mx-auto mb-6 shadow-[0_0_25px_rgba(56,189,248,0.2)]">
+                    <MailOpen size={36} strokeWidth={2} />
                 </div>
 
-                <h1 className="text-2xl font-black text-[#1F2937] mb-2">Workspace Invitation</h1>
-                <p className="text-gray-500 text-sm font-medium mb-8">
+                <h1 className="text-2xl font-black text-slate-100 mb-2">Workspace Invitation</h1>
+                <p className="text-slate-400 text-sm font-medium mb-8">
                     You have been invited to collaborate on Bakkah PMP.
                 </p>
 
                 {status === 'idle' && (
                     <div className="flex flex-col gap-3">
-                        <button 
+                        <button
                             onClick={() => handleResponse('accept')}
-                            className="w-full py-3.5 bg-[#1E5A7A] hover:bg-[#154560] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-md"
+                            className="w-full py-3.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] text-white rounded-xl font-bold flex items-center justify-center gap-2 transition-colors shadow-lg"
                         >
                             <Check size={18} strokeWidth={3} /> Accept Invitation
                         </button>
-                        <button 
+                        <button
                             onClick={() => handleResponse('decline')}
-                            className="w-full py-3.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors"
+                            className="w-full py-3.5 bg-[#B03052]/15 hover:bg-[#B03052]/25 text-[#F43F5E] border border-[#B03052]/30 rounded-xl font-bold flex items-center justify-center gap-2 transition-colors"
                         >
                             <X size={18} strokeWidth={3} /> Decline
                         </button>
@@ -63,28 +61,28 @@ export default function InvitationPage() {
 
                 {status === 'loading' && (
                     <div className="py-8 flex flex-col items-center justify-center gap-3">
-                        <Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" />
-                        <p className="text-gray-400 font-bold text-sm">Processing...</p>
+                        <Loader2 className="w-8 h-8 text-[#38BDF8] animate-spin" />
+                        <p className="text-slate-400 font-bold text-sm">Processing...</p>
                     </div>
                 )}
 
                 {status === 'success' && (
                     <div className="py-6">
-                        <div className="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <div className="w-12 h-12 bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
                             <Check size={24} strokeWidth={3} />
                         </div>
-                        <p className="text-lg font-bold text-[#1F2937]">{message}</p>
-                        <p className="text-sm text-gray-400 mt-2">Redirecting you shortly...</p>
+                        <p className="text-lg font-bold text-slate-100">{message}</p>
+                        <p className="text-sm text-slate-400 mt-2">Redirecting you shortly...</p>
                     </div>
                 )}
 
                 {status === 'error' && (
                     <div className="py-6">
-                        <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <div className="w-12 h-12 bg-[#B03052]/15 border border-[#B03052]/30 text-[#F43F5E] rounded-full flex items-center justify-center mx-auto mb-4">
                             <X size={24} strokeWidth={3} />
                         </div>
-                        <p className="text-lg font-bold text-[#1F2937] mb-4">{message}</p>
-                        <Link href="/pmp" className="text-[#1E5A7A] font-bold hover:underline">
+                        <p className="text-lg font-bold text-slate-100 mb-4">{message}</p>
+                        <Link href="/pmp" className="text-[#38BDF8] font-bold hover:underline">
                             Return to Dashboard
                         </Link>
                     </div>

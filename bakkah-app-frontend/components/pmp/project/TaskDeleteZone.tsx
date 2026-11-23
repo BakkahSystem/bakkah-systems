@@ -13,29 +13,29 @@ export default function TaskDeleteZone({ taskId, onDelete, onClose }: Props) {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     return (
-        <div className="pt-4 mt-8 border-t border-red-100 pb-8">
+        <div className="pt-5 border-t border-[#B03052]/25 pb-8">
             {!showDeleteConfirm ? (
                 <button
                     onClick={() => setShowDeleteConfirm(true)}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 rounded-xl text-sm font-bold transition-all shadow-sm"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-[#B03052]/10 border border-[#B03052]/30 text-[#F43F5E] hover:bg-[#B03052]/20 rounded-xl text-sm font-bold transition-all"
                 >
-                    <Trash2 size={16} /> Delete Task
+                    <Trash2 size={15} /> Delete Task
                 </button>
             ) : (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-2xl animate-fade-in-up">
-                    <p className="text-sm font-bold text-red-800 mb-4 text-center">Are you sure? This action cannot be undone.</p>
+                <div className="p-4 bg-[#B03052]/15 border border-[#B03052]/35 rounded-2xl animate-fade-in-up">
+                    <p className="text-xs font-bold text-rose-200 mb-4 text-center">Are you sure? This action cannot be undone.</p>
                     <div className="flex gap-3">
                         <button
                             onClick={() => setShowDeleteConfirm(false)}
-                            className="flex-1 px-4 py-2.5 bg-white text-gray-700 border border-gray-200 rounded-xl text-sm font-bold hover:bg-gray-100 transition-colors shadow-sm"
+                            className="flex-1 px-4 py-2.5 bg-white/[0.06] text-slate-200 border border-white/[0.1] rounded-xl text-xs font-bold hover:bg-white/[0.1] transition-colors"
                         >
                             Cancel
                         </button>
                         <button
                             onClick={() => { setShowDeleteConfirm(false); onDelete(taskId); onClose(); }}
-                            className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-xl text-sm font-bold hover:bg-red-700 transition-colors shadow-sm flex items-center justify-center gap-2"
+                            className="flex-1 px-4 py-2.5 bg-[#B03052] text-white rounded-xl text-xs font-bold hover:bg-[#932643] transition-colors flex items-center justify-center gap-1.5"
                         >
-                            <Trash2 size={14} /> Yes, Delete
+                            <Trash2 size={13} /> Yes, Delete
                         </button>
                     </div>
                 </div>

@@ -1,10 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 import { Task } from '@/types/pmp.types';
 
-// استدعاء المكونات اللي قسمناها
 import TaskProperties from './TaskProperties';
 import TaskDescription from './TaskDescription';
 import TaskSubtasks from './TaskSubtasks';
@@ -22,17 +21,22 @@ interface Props {
     statuses: string[];
     allTasks: Task[];
     refreshTasks: () => void;
-    
-    // 🌟 ضفنا دول عشان نقدر نعرف تواريخ المشروع 🌟
-    project?: any; // لو إحنا في صفحة المشروع
-    projects?: any[]; // لو إحنا في صفحة المساحة أو الفولدر
+    project?: any;
+    projects?: any[];
 }
 
 export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks, project, projects }: Props) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const handleEsc = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', handleEsc);
+        return () => window.removeEventListener('keydown', handleEsc);
+    }, [isOpen, onClose]);
 
     if (!isOpen || !task) return null;
 
-    // 🌟 استخراج المشروع الخاص بالتاسك عشان نجيب تواريخه 🌟
     const currentProject = project || (projects ? projects.find(p => p.id === task.project_id) : null);
     const projectStartDate = currentProject?.start_date;
     const projectDueDate = currentProject?.due_date;
@@ -41,22 +45,26 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end">
-            {/* الخلفية الضبابية */}
-            <div className="fixed inset-0 bg-[#1F2937]/20 backdrop-blur-sm transition-opacity" onClick={onClose} />
+            <div className="fixed inset-0 bg-black/65 backdrop-blur-sm transition-opacity" onClick={onClose} />
 
-            <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col z-10 animate-slide-in-right border-l border-gray-100">
+            <div className="relative w-full max-w-md bg-[#0E1422] h-full shadow-2xl shadow-black/80 flex flex-col z-10 animate-slide-in-right border-l border-white/[0.08]">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-gray-100 bg-[#F8FAFC]">
-                    <h2 className="text-sm font-black text-[#1E5A7A] uppercase tracking-wider">Task Details</h2>
-                    <button onClick={onClose} className="p-2 text-gray-400 hover:text-[#B03052] hover:bg-red-50 rounded-xl transition-colors">
-                        <X size={20} strokeWidth={2.5} />
+                <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-[#131C2E]">
+                    <div className="flex items-center gap-2">
+                        <span className="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
+                        <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">Task Details</h2>
+                    </div>
+                    <button
+                        onClick={onClose}
+                        className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-xl transition-colors"
+                    >
+                        <X size={18} strokeWidth={2.5} />
                     </button>
                 </div>
 
-                {/* المحتوى الداخلي المجمع من الملفات */}
+                {/* Body */}
                 <div className="flex-1 overflow-y-auto p-6 space-y-8">
-
-                    {/* حقل تغيير اسم المهمة الرئيسية */}
+                    {/* Task Title */}
                     <div>
                         <input
                             type="text"
@@ -70,32 +78,35 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') e.currentTarget.blur();
                             }}
-                            className="text-2xl font-black text-[#1F2937] bg-transparent border border-transparent hover:border-gray-200 focus:bg-white focus:border-[#1E5A7A] focus:ring-4 focus:ring-[#1E5A7A]/10 rounded-xl px-3 py-1.5 -ml-3 w-full transition-all outline-none"
+                            className="text-2xl font-black text-slate-100 bg-transparent border border-transparent hover:border-white/[0.1] focus:bg-[#131C2E] focus:border-[#38BDF8] focus:ring-4 focus:ring-[#38BDF8]/10 rounded-xl px-3 py-1.5 -ml-3 w-full transition-all outline-none"
                         />
                     </div>
 
-                    {/* 🌟 مررنا التواريخ هنا لملف الخصائص 🌟 */}
-                    <TaskProperties 
-                        task={task} 
-                        allTasks={allTasks} 
-                        statuses={statuses} 
-                        onUpdate={onUpdate} 
+                    <TaskProperties
+                        task={task}
+                        allTasks={allTasks}
+                        statuses={statuses}
+                        onUpdate={onUpdate}
                         projectStartDate={projectStartDate}
                         projectDueDate={projectDueDate}
                     />
 
                     <TaskDescription taskId={task.id} initialDescription={task.description || ''} onUpdate={onUpdate} />
 
-                    <TaskSubtasks task={task} subtasks={subtasks} onSubtaskCreated={refreshTasks} onUpdateSubtask={(subId, status) => onUpdate(subId, 'status', status)} />
+                    <TaskSubtasks
+                        task={task}
+                        subtasks={subtasks}
+                        onSubtaskCreated={refreshTasks}
+                        onUpdateSubtask={(subId, status) => onUpdate(subId, 'status', status)}
+                    />
 
                     <TaskAttachments taskId={task.id} />
 
                     <TaskComments taskId={task.id} />
 
-                    <TaskActivityLog key={Math.random()} taskId={task.id} />
+                    <TaskActivityLog key={task.id} taskId={task.id} />
 
                     <TaskDeleteZone taskId={task.id} onDelete={onDelete} onClose={onClose} />
-
                 </div>
             </div>
         </div>

@@ -1,93 +1,58 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Loader2, CheckCircle2, Circle, Clock, Briefcase } from 'lucide-react';
-import { PmpService } from '@/services/pmp.service';
+import React from 'react';
+import { CheckCircle2, Circle, Clock, Briefcase } from 'lucide-react';
+import { useMyTasks } from '@/hooks/pmp/useMyTasks';
 import { getStatusUI, getPriorityUI } from '@/components/pmp/project/TableView';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
+import { TableSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function MyTasksPage() {
-    const [tasks, setTasks] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
-    const [selectedTask, setSelectedTask] = useState<any | null>(null);
+    const m = useMyTasks();
 
-    // 🌟 طلعنا الدالة دي بره عشان نبعتها للسايد بار يعمل بيها ريفريش
-    const fetchMyTasks = async () => {
-        try {
-            setIsLoading(true);
-            const data = await PmpService.getMyTasks();
-            setTasks(data || []);
-        } catch (error) {
-            console.error("Failed to fetch my tasks", error);
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchMyTasks();
-    }, []);
-
-    const handleUpdateTask = async (taskId: string, field: string, value: any) => {
-        setTasks(prev => prev.map(t => t.id === taskId ? { ...t, [field]: value } : t));
-        if (selectedTask?.id === taskId) {
-            setSelectedTask({ ...selectedTask, [field]: value });
-        }
-    };
-
-    // 🌟 دالة المسح اللي السايد بار مستنيها
-    const handleDeleteTask = async (taskId: string) => {
-        setTasks(prev => prev.filter(t => t.id !== taskId));
-        setSelectedTask(null);
-    };
-
-    const groupedTasks = {
-        'In Progress': tasks.filter(t => t.status === 'In Progress'),
-        'To Do': tasks.filter(t => t.status === 'To Do'),
-        'Done': tasks.filter(t => t.status === 'Done'),
-    };
-
-    if (isLoading) {
+    if (m.isLoading) {
         return (
-            <div className="flex h-[80vh] items-center justify-center">
-                <Loader2 className="w-10 h-10 text-[#1E5A7A] animate-spin" />
+            <div className="max-w-6xl mx-auto pb-8">
+                <TableSkeleton />
             </div>
         );
     }
 
     return (
-        <div className="p-8 max-w-6xl mx-auto animate-fade-in-up">
+        <div className="max-w-6xl mx-auto animate-fade-in-up pb-8">
             <div className="mb-8">
-                <h1 className="text-3xl font-black text-[#1F2937] mb-2 flex items-center gap-3">
-                    <CheckCircle2 className="text-[#1E5A7A]" size={32} />
+                <h1 className="text-3xl font-black text-slate-100 mb-2 flex items-center gap-3">
+                    <CheckCircle2 className="text-[#38BDF8]" size={30} />
                     My Tasks
                 </h1>
-                <p className="text-gray-500 font-medium">Manage all your assigned tasks across all projects and teams in one place.</p>
+                <p className="text-slate-400 font-medium text-sm">
+                    Manage all your assigned tasks across all projects and teams in one place.
+                </p>
             </div>
 
-            {tasks.length === 0 ? (
-                <div className="bg-white rounded-3xl p-12 text-center border border-gray-100 shadow-sm">
-                    <div className="w-20 h-20 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <CheckCircle2 size={40} />
+            {m.tasks.length === 0 ? (
+                <div className="bg-[#111827] rounded-3xl p-12 text-center border border-white/[0.08] shadow-xl">
+                    <div className="w-20 h-20 bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <CheckCircle2 size={38} />
                     </div>
-                    <h3 className="text-xl font-bold text-gray-800 mb-2">You're all caught up!</h3>
-                    <p className="text-gray-500 font-medium">No tasks assigned to you or your teams right now.</p>
+                    <h3 className="text-xl font-bold text-slate-100 mb-2">You're all caught up!</h3>
+                    <p className="text-slate-400 font-medium text-sm">No tasks assigned to you or your teams right now.</p>
                 </div>
             ) : (
-                <div className="flex flex-col gap-8">
-                    {Object.entries(groupedTasks).map(([status, statusTasks]) => {
+                <div className="flex flex-col gap-6">
+                    {Object.entries(m.groupedTasks).map(([status, statusTasks]) => {
                         if (statusTasks.length === 0) return null;
 
                         return (
-                            <div key={status} className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-                                <div className="px-6 py-4 border-b border-gray-100 bg-[#F8FAFC]/80 flex items-center justify-between">
-                                    <h2 className="text-sm font-extrabold text-gray-500 uppercase tracking-wider flex items-center gap-2">
-                                        {status === 'In Progress' ? <Clock size={16} className="text-blue-500" /> :
-                                            status === 'Done' ? <CheckCircle2 size={16} className="text-green-500" /> :
-                                                <Circle size={16} className="text-gray-400" />}
+                            <div key={status} className="bg-[#111827] rounded-3xl shadow-xl border border-white/[0.08] overflow-hidden">
+                                <div className="px-6 py-4 border-b border-white/[0.08] bg-[#131C2E] flex items-center justify-between">
+                                    <h2 className="text-xs font-black text-slate-300 uppercase tracking-widest flex items-center gap-2">
+                                        {status === 'In Progress' ? <Clock size={15} className="text-[#38BDF8]" /> :
+                                            status === 'Done' ? <CheckCircle2 size={15} className="text-emerald-400" /> :
+                                                <Circle size={15} className="text-slate-400" />}
                                         {status}
                                     </h2>
-                                    <span className="bg-white text-gray-500 text-xs font-bold px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                                    <span className="bg-white/[0.06] text-slate-300 text-xs font-bold px-3 py-0.5 rounded-full border border-white/[0.08]">
                                         {statusTasks.length}
                                     </span>
                                 </div>
@@ -96,14 +61,14 @@ export default function MyTasksPage() {
                                     {statusTasks.map((task: any) => (
                                         <div
                                             key={task.id}
-                                            onClick={() => setSelectedTask(task)}
-                                            className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 group cursor-pointer"
+                                            onClick={() => m.setSelectedTask(task)}
+                                            className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-white/[0.04] transition-colors border-b border-white/[0.05] last:border-0 group cursor-pointer"
                                         >
                                             <div className="col-span-12 md:col-span-5 flex flex-col gap-1 pr-4">
-                                                <span className="font-bold text-sm text-[#1F2937] group-hover:text-[#1E5A7A] transition-colors line-clamp-1">
+                                                <span className="font-bold text-sm text-slate-200 group-hover:text-[#38BDF8] transition-colors line-clamp-1">
                                                     {task.title}
                                                 </span>
-                                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
                                                     <Briefcase size={10} />
                                                     {task.projects?.name || 'Unknown Project'}
                                                 </span>
@@ -117,14 +82,17 @@ export default function MyTasksPage() {
                                                 {getPriorityUI(task.priority)}
                                             </div>
 
-                                            <div className="col-span-4 md:col-span-2 text-xs font-medium text-gray-400 flex items-center justify-end md:justify-start gap-1">
+                                            <div className="col-span-4 md:col-span-2 text-xs font-medium flex items-center justify-end md:justify-start gap-1">
                                                 {task.team_id ? (
-                                                    <span className="bg-[#1E5A7A]/10 text-[#1E5A7A] px-2 py-1 rounded-md text-[10px] font-bold">Team Task</span>
+                                                    <span className="bg-[#1E5A7A]/30 text-[#38BDF8] border border-[#38BDF8]/25 px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                                                        Team Task
+                                                    </span>
                                                 ) : (
-                                                    <span className="bg-purple-50 text-purple-600 px-2 py-1 rounded-md text-[10px] font-bold">Direct Task</span>
+                                                    <span className="bg-purple-500/15 text-purple-300 border border-purple-500/25 px-2.5 py-1 rounded-lg text-[10px] font-bold">
+                                                        Direct Task
+                                                    </span>
                                                 )}
                                             </div>
-
                                         </div>
                                     ))}
                                 </div>
@@ -134,17 +102,16 @@ export default function MyTasksPage() {
                 </div>
             )}
 
-            {/* 🌟 بعتنا كل الخصائص (Props) اللي السايد بار محتاجها عشان الإيرور يختفي 🌟 */}
-            {selectedTask && (
+            {m.selectedTask && (
                 <TaskDetailsSidebar
-                    task={selectedTask}
-                    isOpen={!!selectedTask}
-                    onClose={() => setSelectedTask(null)}
-                    onUpdate={handleUpdateTask}
-                    onDelete={handleDeleteTask}
+                    task={m.selectedTask}
+                    isOpen={!!m.selectedTask}
+                    onClose={() => m.setSelectedTask(null)}
+                    onUpdate={m.handleUpdateTask}
+                    onDelete={m.handleDeleteTask}
                     statuses={['To Do', 'In Progress', 'Done']}
-                    allTasks={tasks}
-                    refreshTasks={fetchMyTasks}
+                    allTasks={m.tasks}
+                    refreshTasks={m.fetchMyTasks}
                 />
             )}
         </div>

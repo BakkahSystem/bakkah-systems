@@ -30,22 +30,22 @@ export default function TaskDescription({ taskId, initialDescription, onUpdate }
     return (
         <div>
             <div className="flex items-center gap-2 mb-3">
-                <AlignLeft size={18} className="text-[#1E5A7A]" />
-                <h3 className="font-extrabold text-[#1F2937]">Description</h3>
+                <AlignLeft size={16} className="text-[#38BDF8]" />
+                <h3 className="font-extrabold text-sm text-slate-200">Description</h3>
             </div>
             <div className="relative">
                 <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Add a more detailed description..."
-                    className="w-full min-h-[160px] p-4 bg-gray-50 border border-gray-200 rounded-2xl text-sm text-[#1F2937] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#1E5A7A]/10 focus:border-[#1E5A7A] transition-all resize-y"
+                    className="w-full min-h-[150px] p-4 bg-[#131C2E]/70 border border-white/[0.08] rounded-2xl text-sm text-slate-200 placeholder-slate-500 focus:bg-[#131C2E] focus:outline-none focus:ring-4 focus:ring-[#38BDF8]/10 focus:border-[#38BDF8]/50 transition-all resize-y"
                 />
                 <button
                     onClick={handleSaveDescription}
                     disabled={isSaving || description === initialDescription}
-                    className="absolute bottom-4 right-4 bg-[#1E5A7A] hover:bg-[#154560] disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-2"
+                    className="absolute bottom-4 right-4 bg-[#1E5A7A] hover:bg-[#2A6B8F] disabled:bg-white/[0.06] disabled:text-slate-500 disabled:cursor-not-allowed text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5"
                 >
-                    {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
+                    {isSaving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} Save
                 </button>
             </div>
         </div>

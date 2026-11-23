@@ -1,22 +1,22 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Loader2, Calendar as CalendarIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { CalendarSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
     const [currentDate, setCurrentDate] = useState(new Date());
 
     if (isLoading) {
-        return <div className="flex justify-center p-10"><Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" /></div>;
+        return <CalendarSkeleton />;
     }
 
     const currentYear = currentDate.getFullYear();
     const currentMonth = currentDate.getMonth();
 
-    // حسابات أيام الشهر
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-    const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay(); // 0 = Sunday
-    
+    const firstDayOfMonth = new Date(currentYear, currentMonth, 1).getDay();
+
     const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
     const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -24,7 +24,6 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
     const nextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
     const goToToday = () => setCurrentDate(new Date());
 
-    // دالة لتصفية المهام اللي بتنتهي في يوم معين
     const getTasksForDay = (day: number) => {
         return tasks.filter((task: any) => {
             if (!task.due_date) return false;
@@ -35,79 +34,74 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
 
     const getStatusColor = (status: string) => {
         switch (status) {
-            case 'Done': return 'bg-green-100 text-green-700 border-green-200';
-            case 'In Progress': return 'bg-blue-100 text-blue-700 border-blue-200';
-            case 'To Do': return 'bg-gray-100 text-gray-700 border-gray-200';
-            default: return 'bg-purple-100 text-purple-700 border-purple-200';
+            case 'Done': return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+            case 'In Progress': return 'bg-[#1E5A7A]/35 text-[#38BDF8] border-[#38BDF8]/30';
+            case 'To Do': return 'bg-white/[0.06] text-slate-300 border-white/[0.1]';
+            default: return 'bg-[#B03052]/25 text-rose-300 border-[#B03052]/40';
         }
     };
 
     return (
-        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden animate-fade-in-up">
-            {/* Header */}
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-[#F8FAFC]/50">
+        <div className="bg-[#111827] rounded-3xl border border-white/[0.08] shadow-2xl overflow-hidden animate-fade-in-up">
+            <div className="p-6 border-b border-white/[0.08] flex items-center justify-between bg-[#131C2E]">
                 <div className="flex items-center gap-4">
-                    <div className="p-2.5 bg-white rounded-xl shadow-sm border border-gray-100 text-[#1E5A7A]">
-                        <CalendarIcon size={24} strokeWidth={2} />
+                    <div className="p-2.5 bg-[#1E5A7A]/25 rounded-xl border border-[#38BDF8]/20 text-[#38BDF8]">
+                        <CalendarIcon size={22} strokeWidth={2} />
                     </div>
-                    <h2 className="text-2xl font-black text-[#1F2937]">
-                        {monthNames[currentMonth]} <span className="text-gray-400 font-bold">{currentYear}</span>
+                    <h2 className="text-2xl font-black text-slate-100">
+                        {monthNames[currentMonth]} <span className="text-slate-500 font-bold">{currentYear}</span>
                     </h2>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button onClick={goToToday} className="px-4 py-2 text-sm font-bold text-[#1E5A7A] bg-[#1E5A7A]/10 hover:bg-[#1E5A7A]/20 rounded-xl transition-colors">
+                    <button onClick={goToToday} className="px-4 py-2 text-xs font-bold text-[#38BDF8] bg-[#1E5A7A]/25 border border-[#38BDF8]/25 hover:bg-[#1E5A7A]/40 rounded-xl transition-colors">
                         Today
                     </button>
-                    <div className="flex items-center gap-1 bg-white border border-gray-100 rounded-xl p-1 shadow-sm">
-                        <button onClick={prevMonth} className="p-2 text-gray-400 hover:text-[#1F2937] hover:bg-gray-50 rounded-lg transition-all">
-                            <ChevronLeft size={20} />
+                    <div className="flex items-center gap-1 bg-[#0B0F1A] border border-white/[0.08] rounded-xl p-1">
+                        <button onClick={prevMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all">
+                            <ChevronLeft size={18} />
                         </button>
-                        <button onClick={nextMonth} className="p-2 text-gray-400 hover:text-[#1F2937] hover:bg-gray-50 rounded-lg transition-all">
-                            <ChevronRight size={20} />
+                        <button onClick={nextMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all">
+                            <ChevronRight size={18} />
                         </button>
                     </div>
                 </div>
             </div>
 
-            {/* Calendar Grid */}
-            <div className="grid grid-cols-7 border-b border-gray-100 bg-gray-50/50">
+            <div className="grid grid-cols-7 border-b border-white/[0.08] bg-[#0E1422]">
                 {dayNames.map(day => (
-                    <div key={day} className="py-3 text-center text-xs font-extrabold text-gray-500 uppercase tracking-wider border-r border-gray-100 last:border-r-0">
+                    <div key={day} className="py-3 text-center text-[11px] font-extrabold text-slate-400 uppercase tracking-widest border-r border-white/[0.05] last:border-r-0">
                         {day}
                     </div>
                 ))}
             </div>
 
-            <div className="grid grid-cols-7 auto-rows-[minmax(120px,auto)] bg-gray-100 gap-[1px]">
-                {/* الخانات الفارغة في بداية الشهر */}
+            <div className="grid grid-cols-7 auto-rows-[minmax(120px,auto)] bg-white/[0.06] gap-[1px]">
                 {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-                    <div key={`empty-${i}`} className="bg-gray-50/50 p-2 opacity-50"></div>
+                    <div key={`empty-${i}`} className="bg-[#0B0F1A]/80 p-2 opacity-50" />
                 ))}
 
-                {/* أيام الشهر */}
                 {Array.from({ length: daysInMonth }).map((_, i) => {
                     const day = i + 1;
                     const isToday = day === new Date().getDate() && currentMonth === new Date().getMonth() && currentYear === new Date().getFullYear();
                     const dayTasks = getTasksForDay(day);
 
                     return (
-                        <div key={day} className={`bg-white p-2 flex flex-col hover:bg-gray-50/30 transition-colors ${isToday ? 'ring-2 ring-inset ring-[#1E5A7A]/20 bg-[#1E5A7A]/5' : ''}`}>
+                        <div key={day} className={`bg-[#111827] p-2.5 flex flex-col hover:bg-[#151E32] transition-colors ${isToday ? 'ring-1 ring-inset ring-cyan-400/50 bg-cyan-500/[0.05]' : ''}`}>
                             <div className="flex justify-between items-start mb-2">
-                                <span className={`text-sm font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-[#1E5A7A] text-white shadow-md' : 'text-gray-500'}`}>
+                                <span className={`text-xs font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-cyan-500 text-[#0B0F1A] font-black shadow-[0_0_12px_rgba(34,211,238,0.6)]' : 'text-slate-400'}`}>
                                     {day}
                                 </span>
                                 {dayTasks.length > 0 && (
-                                    <span className="text-[10px] font-bold text-gray-400">{dayTasks.length} tasks</span>
+                                    <span className="text-[10px] font-bold text-slate-500">{dayTasks.length} tasks</span>
                                 )}
                             </div>
-                            
-                            {/* عرض المهام (الـ Deadlines) */}
-                            <div className="flex-1 overflow-y-auto space-y-1.5 custom-scrollbar pr-1">
+
+                            <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
                                 {dayTasks.map((task: any) => (
-                                    <div 
-                                        key={task.id} 
+                                    <div
+                                        key={task.id}
                                         onClick={() => onTaskClick && onTaskClick(task)}
-                                        className={`px-2 py-1.5 rounded-lg border text-xs font-bold truncate cursor-pointer hover:shadow-sm transition-all transform hover:-translate-y-px ${getStatusColor(task.status)}`}
+                                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold truncate cursor-pointer hover:brightness-110 transition-all ${getStatusColor(task.status)}`}
                                         title={task.title}
                                     >
                                         {task.title}
@@ -117,10 +111,9 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
                         </div>
                     );
                 })}
-                
-                {/* الخانات الفارغة في نهاية الشهر لتكملة الشبكة (اختياري) */}
+
                 {Array.from({ length: (7 - ((firstDayOfMonth + daysInMonth) % 7)) % 7 }).map((_, i) => (
-                    <div key={`empty-end-${i}`} className="bg-gray-50/50 p-2 opacity-50"></div>
+                    <div key={`empty-end-${i}`} className="bg-[#0B0F1A]/80 p-2 opacity-50" />
                 ))}
             </div>
         </div>

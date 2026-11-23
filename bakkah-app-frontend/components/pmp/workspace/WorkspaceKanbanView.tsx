@@ -2,22 +2,21 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, LayoutDashboard, Folder as FolderIcon, Calendar, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { LayoutDashboard, Folder as FolderIcon, Calendar, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { KanbanSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function WorkspaceKanbanView({
     data,
     isLoading,
     onUpdateProject
 }: {
-    data: any[],
-    isLoading: boolean,
-    onUpdateProject?: (id: string, field: string, val: string) => void
+    data: any[];
+    isLoading: boolean;
+    onUpdateProject?: (id: string, field: string, val: string) => void;
 }) {
     const router = useRouter();
     const [isAddingColumn, setIsAddingColumn] = useState(false);
     const [newColumnName, setNewColumnName] = useState('');
-
-    // 🌟 مصفوفة للحالات الإضافية اللي اليوزر بيضيفها 🌟
     const [localStatuses, setLocalStatuses] = useState<string[]>([]);
 
     const baseStatuses = ['Planning', 'In Progress', 'Done'];
@@ -29,13 +28,12 @@ export default function WorkspaceKanbanView({
         );
     }, [data]);
 
-    // 🌟 دمج الحالات الأساسية مع المُضافة محلياً مع اللي جاية من المشاريع 🌟
     const statuses = useMemo(() => {
         const existingStatuses = allProjects.map((p: any) => p.status).filter(Boolean);
         return Array.from(new Set([...baseStatuses, ...localStatuses, ...existingStatuses]));
     }, [allProjects, localStatuses]);
 
-    if (isLoading) return <div className="flex justify-center p-10"><Loader2 className="w-8 h-8 text-[#1E5A7A] animate-spin" /></div>;
+    if (isLoading) return <KanbanSkeleton />;
 
     const handleDragStart = (e: React.DragEvent, projectId: string) => {
         e.dataTransfer.setData('projectId', projectId);
@@ -52,7 +50,6 @@ export default function WorkspaceKanbanView({
         }
     };
 
-    // 🌟 إضافة العمود للإستيت المحلي 🌟
     const handleSaveNewColumn = () => {
         if (newColumnName.trim()) {
             setLocalStatuses(prev => [...prev, newColumnName.trim()]);
@@ -61,13 +58,12 @@ export default function WorkspaceKanbanView({
         }
     };
 
-    // 🌟 حذف العمود 🌟
     const handleDeleteColumn = (colName: string) => {
         setLocalStatuses(prev => prev.filter(s => s !== colName));
     };
 
     return (
-        <div className="flex gap-6 overflow-x-auto pb-4 hide-scrollbar min-h-[500px] animate-fade-in-up items-start">
+        <div className="flex gap-5 overflow-x-auto pb-4 hide-scrollbar min-h-[500px] animate-fade-in-up items-start">
             {statuses.map((column: string) => {
                 const columnProjects = allProjects.filter((p: any) => p.status === column || (!p.status && column === 'Planning'));
                 const isCustomColumn = !baseStatuses.includes(column);
@@ -75,24 +71,23 @@ export default function WorkspaceKanbanView({
                 return (
                     <div
                         key={column}
-                        className="flex-1 min-w-[320px] bg-gray-50/80 rounded-3xl p-5 border border-gray-100 flex flex-col transition-colors hover:bg-gray-50 group/column"
+                        className="flex-1 min-w-[310px] bg-[#0E1422] rounded-3xl p-4 border border-white/[0.07] flex flex-col transition-colors hover:border-white/[0.12] group/column"
                         onDragOver={handleDragOver}
                         onDrop={(e) => handleDrop(e, column)}
                     >
-                        <div className="flex items-center justify-between mb-5 px-1">
-                            <h3 className="font-black text-[#1F2937] text-sm uppercase tracking-wider">{column}</h3>
+                        <div className="flex items-center justify-between mb-4 px-2">
+                            <h3 className="font-black text-slate-200 text-xs uppercase tracking-widest">{column}</h3>
                             <div className="flex items-center gap-2">
-                                {/* 🌟 زرار المسح يظهر لو السكشن مضاف وفاضي 🌟 */}
                                 {isCustomColumn && columnProjects.length === 0 && (
                                     <button
                                         onClick={() => handleDeleteColumn(column)}
-                                        className="opacity-0 group-hover/column:opacity-100 p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
+                                        className="opacity-0 group-hover/column:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all"
                                         title="Delete Section"
                                     >
                                         <Trash2 size={14} strokeWidth={2.5} />
                                     </button>
                                 )}
-                                <span className="bg-white text-gray-500 text-xs font-bold px-3 py-1 rounded-full border border-gray-200 shadow-sm">
+                                <span className="bg-white/[0.06] text-slate-300 text-xs font-bold px-2.5 py-0.5 rounded-full border border-white/[0.08]">
                                     {columnProjects.length}
                                 </span>
                             </div>
@@ -110,34 +105,34 @@ export default function WorkspaceKanbanView({
                                         draggable
                                         onDragStart={(e) => handleDragStart(e, project.id)}
                                         onClick={() => router.push(`/pmp/projects/${project.id}`)}
-                                        className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md hover:border-[#1E5A7A]/30 transition-all cursor-grab active:cursor-grabbing group"
+                                        className="bg-[#131C2E] p-4 rounded-2xl border border-white/[0.08] hover:border-[#38BDF8]/40 hover:bg-[#172238] transition-all cursor-grab active:cursor-grabbing group shadow-md"
                                     >
                                         <div className="flex items-start justify-between mb-3 gap-2">
-                                            <h4 className="font-bold text-sm text-[#1F2937] group-hover:text-[#1E5A7A] transition-colors line-clamp-2 leading-relaxed flex-1">
+                                            <h4 className="font-bold text-sm text-slate-100 group-hover:text-[#38BDF8] transition-colors line-clamp-2 leading-relaxed flex-1">
                                                 {project.name}
                                             </h4>
-                                            <div className="p-1.5 bg-[#1E5A7A]/5 text-[#1E5A7A] rounded-lg shrink-0">
+                                            <div className="p-1.5 bg-[#1E5A7A]/25 text-[#38BDF8] rounded-lg shrink-0">
                                                 <LayoutDashboard size={14} strokeWidth={2.5} />
                                             </div>
                                         </div>
 
-                                        <div className="mb-4">
-                                            <div className="flex items-center justify-between text-xs font-bold text-gray-500 mb-1.5">
+                                        <div className="mb-3.5">
+                                            <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 mb-1.5">
                                                 <span className="flex items-center gap-1"><CheckCircle2 size={12} /> {completedTasks}/{mainTasks.length} Tasks</span>
-                                                <span className={progressPercent === 100 ? 'text-green-600' : ''}>{progressPercent}%</span>
+                                                <span className={progressPercent === 100 ? 'text-emerald-400' : 'text-[#38BDF8]'}>{progressPercent}%</span>
                                             </div>
-                                            <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                                                <div className={`h-full rounded-full transition-all duration-500 ${progressPercent === 100 ? 'bg-green-500' : 'bg-[#1E5A7A]'}`} style={{ width: `${progressPercent}%` }} />
+                                            <div className="w-full h-1.5 bg-white/[0.06] rounded-full overflow-hidden">
+                                                <div className={`h-full rounded-full transition-all duration-500 ${progressPercent === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-[#1E5A7A] to-[#38BDF8]'}`} style={{ width: `${progressPercent}%` }} />
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between pt-3 border-t border-gray-50 text-xs font-bold text-gray-400">
+                                        <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] text-[11px] font-bold text-slate-400">
                                             <div className="flex items-center gap-1.5 truncate max-w-[60%]">
-                                                <FolderIcon size={12} className="shrink-0" />
+                                                <FolderIcon size={12} className="shrink-0 text-slate-500" />
                                                 <span className="truncate">{project.folder_name || 'Workspace'}</span>
                                             </div>
                                             {(project.start_date || project.due_date) && (
-                                                <div className="flex items-center gap-1 shrink-0">
+                                                <div className="flex items-center gap-1 shrink-0 text-slate-400">
                                                     <Calendar size={12} />
                                                     <span>
                                                         {project.due_date ? new Date(project.due_date).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }) : 'No Due'}
@@ -150,7 +145,7 @@ export default function WorkspaceKanbanView({
                             })}
 
                             {columnProjects.length === 0 && (
-                                <div className="flex-1 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center p-6 text-gray-400 text-sm font-medium bg-white/50">
+                                <div className="flex-1 border-2 border-dashed border-white/[0.08] rounded-2xl flex items-center justify-center p-6 text-slate-500 text-xs font-bold bg-white/[0.01]">
                                     Drop project here
                                 </div>
                             )}
@@ -159,26 +154,25 @@ export default function WorkspaceKanbanView({
                 );
             })}
 
-            {/* 🌟 إضافة عمود جديد 🌟 */}
             {isAddingColumn ? (
-                <div className="min-w-[320px] bg-white rounded-3xl p-5 border-2 border-[#1E5A7A]/30 shadow-sm flex flex-col justify-center animate-fade-in-up">
+                <div className="min-w-[310px] bg-[#131C2E] rounded-3xl p-5 border border-[#38BDF8]/40 shadow-xl flex flex-col justify-center animate-fade-in-up">
                     <input
                         autoFocus
                         value={newColumnName}
                         onChange={(e) => setNewColumnName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleSaveNewColumn(); }}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-bold text-[#1F2937] focus:outline-none focus:border-[#1E5A7A] focus:ring-2 focus:ring-[#1E5A7A]/10 mb-3"
+                        className="w-full bg-[#0B0F1A] border border-white/[0.1] rounded-xl px-4 py-3 text-sm font-bold text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#38BDF8] mb-3"
                         placeholder="Status name (e.g. On Hold)"
                     />
                     <div className="flex gap-2">
-                        <button onClick={handleSaveNewColumn} className="flex-1 bg-[#1E5A7A] hover:bg-[#154560] text-white text-xs font-bold py-2.5 rounded-xl transition-colors shadow-sm">Save</button>
-                        <button onClick={() => setIsAddingColumn(false)} className="flex-1 bg-white hover:bg-gray-50 border border-gray-200 text-gray-600 text-xs font-bold py-2.5 rounded-xl transition-colors">Cancel</button>
+                        <button onClick={handleSaveNewColumn} className="flex-1 bg-[#1E5A7A] hover:bg-[#2A6B8F] text-white text-xs font-bold py-2.5 rounded-xl transition-colors">Save</button>
+                        <button onClick={() => setIsAddingColumn(false)} className="flex-1 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-slate-300 text-xs font-bold py-2.5 rounded-xl transition-colors">Cancel</button>
                     </div>
                 </div>
             ) : (
-                <div onClick={() => setIsAddingColumn(true)} className="min-w-[320px] bg-gray-50/50 hover:bg-gray-50 rounded-3xl p-5 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center cursor-pointer transition-all hover:border-[#1E5A7A]/30 group min-h-[150px]">
-                    <div className="w-10 h-10 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-400 group-hover:text-[#1E5A7A] group-hover:bg-[#1E5A7A]/5 transition-all mb-2 shadow-sm"><Plus size={20} strokeWidth={2.5} /></div>
-                    <span className="text-sm font-bold text-gray-500 group-hover:text-[#1E5A7A] transition-colors">Add Section</span>
+                <div onClick={() => setIsAddingColumn(true)} className="min-w-[310px] bg-[#0E1422]/60 hover:bg-[#131C2E] rounded-3xl p-5 border-2 border-dashed border-white/[0.1] flex flex-col items-center justify-center cursor-pointer transition-all hover:border-[#38BDF8]/40 group min-h-[150px]">
+                    <div className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-slate-400 group-hover:text-[#38BDF8] group-hover:bg-[#1E5A7A]/25 transition-all mb-2"><Plus size={20} strokeWidth={2.5} /></div>
+                    <span className="text-sm font-bold text-slate-400 group-hover:text-[#38BDF8] transition-colors">Add Section</span>
                 </div>
             )}
         </div>

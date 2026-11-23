@@ -7,7 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+--font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -51,39 +51,28 @@
 :root {
   --background: #F8FAFC;
   --foreground: #1F2937;
-
   --card: #FFFFFF;
   --card-foreground: #1F2937;
-
   --popover: #FFFFFF;
   --popover-foreground: #1F2937;
-
   --primary: #1E5A7A;
   --primary-foreground: #FFFFFF;
-
   --secondary: #3A7CA5;
   --secondary-foreground: #FFFFFF;
-
   --muted: #F8FAFC;
   --muted-foreground: #475569;
-
   --accent: #B03052;
   --accent-foreground: #FFFFFF;
-
   --destructive: #DC2626;
-
   --border: #E2E8F0;
   --input: #E2E8F0;
   --ring: #1E5A7A;
-
   --chart-1: #1E5A7A;
   --chart-2: #3A7CA5;
   --chart-3: #B03052;
   --chart-4: #16A34A;
   --chart-5: #F59E0B;
-
   --radius: 0.625rem;
-
   --sidebar: #FFFFFF;
   --sidebar-foreground: #1F2937;
   --sidebar-primary: #1E5A7A;
@@ -94,38 +83,25 @@
   --sidebar-ring: #1E5A7A;
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+.dark, .pmp-dark {
+  --background: #0B0F1A;
+  --foreground: #F1F5F9;
+  --card: #111827;
+  --card-foreground: #F1F5F9;
+  --popover: #131C2E;
+  --popover-foreground: #F1F5F9;
+  --primary: #1E5A7A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #1E293B;
+  --secondary-foreground: #E2E8F0;
+  --muted: #161F33;
+  --muted-foreground: #94A3B8;
+  --accent: #B03052;
+  --accent-foreground: #FFFFFF;
+  --destructive: #EF4444;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #38BDF8;
 }
 
 @layer base {
@@ -140,4 +116,63 @@
   html {
     @apply font-sans;
   }
+}
+
+/* Custom Dark Scrollbar for PMP */
+.pmp-dark ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.pmp-dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+.pmp-dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+.pmp-dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.45);
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.hide-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Native date picker icon color fix in dark mode */
+.pmp-dark input[type="date"] {
+  color-scheme: dark;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

@@ -1,143 +1,110 @@
-// src/app/(pmp)/pmp/page.tsx
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Loader2, FolderKanban, CheckCircle2, Clock } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
-import { PmpService } from '@/services/pmp.service';
+import React from 'react';
+import { FolderKanban, CheckCircle2, Clock, ArrowUpRight, Sparkles, CalendarDays } from 'lucide-react';
 import Link from 'next/link';
+import { usePmpDashboard } from '@/hooks/pmp/usePmpDashboard';
+import { DashboardSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function PmpDashboard() {
-    const [user, setUser] = useState<any>(null);
-    const [stats, setStats] = useState({
-        activeProjects: 0,
-        tasksDueSoon: 0,
-        completedTasks: 0,
-        recentProjects: [] as any[]
-    });
-    const [isLoading, setIsLoading] = useState(true);
+    const { stats, isLoading, username } = usePmpDashboard();
 
-    useEffect(() => {
-        const loadDashboardData = async () => {
-            setIsLoading(true);
-            try {
-                // 1. جلب بيانات اليوزر الحقيقية (عشان نعرض اسمه)
-                const { data: { session } } = await supabase.auth.getSession();
-                setUser(session?.user || null);
-
-                // 2. جلب كل المشاريع
-                const projects = await PmpService.getProjects();
-
-                // 3. جلب كل المهام لكل المشاريع عشان نحسب الإحصائيات
-                const tasksPromises = projects.map((p: any) => PmpService.getTasks(p.id));
-                const tasksArrays = await Promise.all(tasksPromises);
-                const allTasks = tasksArrays.flat(); // دمج كل المهام في مصفوفة واحدة
-
-                // 4. الحسابات
-                const completed = allTasks.filter(t => t.status === 'Done').length;
-
-                // حساب المهام اللي هتنتهي خلال 7 أيام (Due Soon)
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const nextWeek = new Date(today);
-                nextWeek.setDate(today.getDate() + 7);
-
-                const dueSoon = allTasks.filter(t => {
-                    if (t.status === 'Done' || !t.due_date) return false;
-                    const dueDate = new Date(t.due_date);
-                    return dueDate >= today && dueDate <= nextWeek;
-                }).length;
-
-                // تحديث الـ State بالأرقام الحقيقية
-                setStats({
-                    activeProjects: projects.length,
-                    tasksDueSoon: dueSoon,
-                    completedTasks: completed,
-                    recentProjects: projects.slice(0, 3) // عرض آخر 3 مشاريع للوصول السريع
-                });
-
-            } catch (error) {
-                console.error("Failed to load dashboard:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        loadDashboardData();
-    }, []);
-
-    // لو الداتا لسه بتحمل
     if (isLoading) {
-        return (
-            <div className="flex justify-center items-center h-[calc(100vh-100px)]">
-                <Loader2 className="w-10 h-10 text-[#1E5A7A] animate-spin" strokeWidth={3} />
-            </div>
-        );
+        return <DashboardSkeleton />;
     }
 
-    // استخراج اسم اليوزر (أو جزء من الإيميل لو مفيش اسم)
-    const username = user?.user_metadata?.username || user?.email?.split('@')[0] || 'User';
+    const todayLabel = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric'
+    });
 
     return (
-        <div className="space-y-6 animate-fade-in-up pb-8">
-            {/* Welcome Widget */}
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
-                <h1 className="text-3xl font-black text-[#1F2937] mb-2">
-                    Welcome back, <span className="text-[#1E5A7A] capitalize">{username}</span>! 👋
-                </h1>
-                <p className="text-gray-500 font-medium">Here is what's happening with your projects today.</p>
-            </div>
+        <div className="space-y-8 animate-fade-in-up pb-10 max-w-7xl mx-auto">
+            {/* Hero Banner */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#131C2E] via-[#101827] to-[#0D1322] p-7 md:p-8 rounded-3xl border border-white/[0.08] shadow-xl">
+                <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 bg-[#1E5A7A]/25 blur-[90px] rounded-full" />
+                <div className="pointer-events-none absolute right-32 -bottom-20 w-48 h-48 bg-[#B03052]/15 blur-[80px] rounded-full" />
 
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Active Projects */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-sm font-bold text-[#1E5A7A] uppercase tracking-wider">Active Projects</h3>
-                        <div className="w-10 h-10 rounded-xl bg-[#1E5A7A]/10 flex items-center justify-center text-[#1E5A7A]">
-                            <FolderKanban size={20} strokeWidth={2.5} />
+                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 mb-3 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.07]">
+                            <CalendarDays size={13} className="text-[#38BDF8]" strokeWidth={1.75} />
+                            {todayLabel}
                         </div>
+                        <h1 className="text-2xl md:text-3xl font-extrabold text-slate-100 tracking-tight">
+                            Welcome back, <span className="text-[#38BDF8] capitalize">{username}</span>
+                        </h1>
+                        <p className="text-slate-400 text-sm mt-1.5">
+                            Here’s a live snapshot of your projects and upcoming deadlines.
+                        </p>
                     </div>
-                    <p className="text-4xl font-black text-[#1F2937]">{stats.activeProjects}</p>
-                </div>
 
-                {/* Tasks Due Soon */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-sm font-bold text-[#B03052] uppercase tracking-wider">Tasks Due Soon</h3>
-                        <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center text-[#B03052]">
-                            <Clock size={20} strokeWidth={2.5} />
-                        </div>
-                    </div>
-                    <p className="text-4xl font-black text-[#1F2937]">{stats.tasksDueSoon}</p>
-                </div>
-
-                {/* Completed Tasks */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-                    <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-sm font-bold text-green-600 uppercase tracking-wider">Completed Tasks</h3>
-                        <div className="w-10 h-10 rounded-xl bg-green-50 flex items-center justify-center text-green-600">
-                            <CheckCircle2 size={20} strokeWidth={2.5} />
-                        </div>
-                    </div>
-                    <p className="text-4xl font-black text-[#1F2937]">{stats.completedTasks}</p>
+                    <Link
+                        href="/pmp/my-tasks"
+                        className="inline-flex items-center gap-2 self-start md:self-center px-4 py-2.5 rounded-xl bg-[#1E5A7A]/25 hover:bg-[#1E5A7A]/40 text-[#38BDF8] border border-[#38BDF8]/25 text-xs font-bold transition-all"
+                    >
+                        <Sparkles size={14} strokeWidth={1.75} />
+                        View My Tasks
+                    </Link>
                 </div>
             </div>
 
-            {/* Quick Access / Recent Projects */}
+            {/* KPI Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div className="relative overflow-hidden bg-[#111827] p-6 rounded-3xl border border-white/[0.07] hover:border-[#38BDF8]/30 transition-all group">
+                    <div className="flex items-center justify-between mb-5">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Active Projects</span>
+                        <div className="w-10 h-10 rounded-2xl bg-[#1E5A7A]/20 border border-[#38BDF8]/20 flex items-center justify-center text-[#38BDF8] group-hover:scale-105 transition-transform">
+                            <FolderKanban size={19} strokeWidth={1.75} />
+                        </div>
+                    </div>
+                    <p className="text-4xl font-extrabold text-slate-100 tabular-nums">{stats.activeProjects}</p>
+                    <p className="text-xs text-slate-500 mt-2">Across all workspaces</p>
+                </div>
+
+                <div className="relative overflow-hidden bg-[#111827] p-6 rounded-3xl border border-white/[0.07] hover:border-[#B03052]/40 transition-all group">
+                    <div className="flex items-center justify-between mb-5">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Due Within 7 Days</span>
+                        <div className="w-10 h-10 rounded-2xl bg-[#B03052]/15 border border-[#B03052]/30 flex items-center justify-center text-[#F43F5E] group-hover:scale-105 transition-transform">
+                            <Clock size={19} strokeWidth={1.75} />
+                        </div>
+                    </div>
+                    <p className="text-4xl font-extrabold text-slate-100 tabular-nums">{stats.tasksDueSoon}</p>
+                    <p className="text-xs text-slate-500 mt-2">Requires upcoming attention</p>
+                </div>
+
+                <div className="relative overflow-hidden bg-[#111827] p-6 rounded-3xl border border-white/[0.07] hover:border-emerald-500/30 transition-all group">
+                    <div className="flex items-center justify-between mb-5">
+                        <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Completed Tasks</span>
+                        <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+                            <CheckCircle2 size={19} strokeWidth={1.75} />
+                        </div>
+                    </div>
+                    <p className="text-4xl font-extrabold text-slate-100 tabular-nums">{stats.completedTasks}</p>
+                    <p className="text-xs text-slate-500 mt-2">Marked as done</p>
+                </div>
+            </div>
+
+            {/* Recent Projects */}
             {stats.recentProjects.length > 0 && (
-                <div className="mt-8">
-                    <h2 className="text-xl font-extrabold text-[#1F2937] mb-4">Recent Projects</h2>
+                <div>
+                    <div className="flex items-center justify-between mb-4">
+                        <h2 className="text-base font-bold text-slate-200 tracking-tight">Recent Projects</h2>
+                        <span className="text-xs text-slate-500 font-medium">{stats.recentProjects.length} active</span>
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {stats.recentProjects.map((project: any) => (
                             <Link href={`/pmp/projects/${project.id}`} key={project.id}>
-                                <div className="p-5 bg-white border border-gray-100 rounded-2xl hover:border-[#1E5A7A]/30 hover:shadow-sm transition-all group cursor-pointer flex items-center justify-between">
-                                    <div>
-                                        <h3 className="font-bold text-[#1F2937] group-hover:text-[#1E5A7A] transition-colors mb-1 truncate">{project.name}</h3>
-                                        <p className="text-xs font-medium text-gray-400">Click to open workspace</p>
+                                <div className="p-5 bg-[#111827] border border-white/[0.07] rounded-2xl hover:border-[#38BDF8]/40 hover:bg-[#141D30] transition-all group cursor-pointer flex items-center justify-between">
+                                    <div className="min-w-0 pr-3">
+                                        <h3 className="font-bold text-sm text-slate-100 group-hover:text-[#38BDF8] transition-colors mb-1 truncate">
+                                            {project.name}
+                                        </h3>
+                                        <p className="text-xs text-slate-500">Open project workspace</p>
                                     </div>
-                                    <div className="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center text-gray-400 group-hover:bg-[#1E5A7A]/10 group-hover:text-[#1E5A7A] transition-colors">
-                                        <FolderKanban size={14} strokeWidth={2.5} />
+                                    <div className="w-9 h-9 rounded-xl bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-slate-400 group-hover:bg-[#1E5A7A]/25 group-hover:text-[#38BDF8] group-hover:border-[#38BDF8]/30 transition-all shrink-0">
+                                        <ArrowUpRight size={16} strokeWidth={1.75} className="group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                                     </div>
                                 </div>
                             </Link>
