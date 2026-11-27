@@ -10,6 +10,21 @@ interface UseGanttViewProps {
     users?: any[];
 }
 
+const parseLocalDate = (dateInput: any): Date | null => {
+    if (!dateInput) return null;
+    const str = String(dateInput);
+    const ymdMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (ymdMatch) {
+        const y = Number(ymdMatch[1]);
+        const m = Number(ymdMatch[2]);
+        const d = Number(ymdMatch[3]);
+        return new Date(y, m - 1, d);
+    }
+    const parsed = new Date(str);
+    if (isNaN(parsed.getTime())) return null;
+    return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+};
+
 export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGanttViewProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -36,10 +51,18 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
 
     const getTaskDates = (task: any) => {
         if (tempDates[task.id]) return tempDates[task.id];
-        const start = task.start_date ? new Date(task.start_date) : new Date(task.created_at);
-        start.setHours(0, 0, 0, 0);
-        let due = task.due_date ? new Date(task.due_date) : new Date(start);
-        due.setHours(0, 0, 0, 0);
+        const fallback = parseLocalDate(task.created_at) || new Date();
+
+        if (task.is_milestone) {
+            const milestoneDate =
+                parseLocalDate(task.due_date) ||
+                parseLocalDate(task.start_date) ||
+                fallback;
+            return { start: milestoneDate, due: milestoneDate };
+        }
+
+        const start = parseLocalDate(task.start_date) || fallback;
+        let due = parseLocalDate(task.due_date) || new Date(start);
         if (due < start) due = new Date(start);
         return { start, due };
     };
@@ -85,11 +108,8 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
             }
 
             if (project) {
-                const projStart = project.start_date ? new Date(project.start_date) : null;
-                const projDue = project.due_date ? new Date(project.due_date) : null;
-
-                if (projStart) projStart.setHours(0, 0, 0, 0);
-                if (projDue) projDue.setHours(0, 0, 0, 0);
+                const projStart = parseLocalDate(project.start_date);
+                const projDue = parseLocalDate(project.due_date);
 
                 if (projStart && newStart < projStart) {
                     newStart = new Date(projStart);
@@ -122,8 +142,10 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
             if (latestDates && onUpdate) {
                 const { start, due } = latestDates;
                 const formatDate = (d: Date) => {
-                    const offset = d.getTimezoneOffset() * 60000;
-                    return new Date(d.getTime() - offset).toISOString().split('T')[0];
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${day}`;
                 };
 
                 const startStr = formatDate(start);
@@ -153,7 +175,7 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
 
     const groupedTasks = useMemo(() => {
         if (!tasks) return {};
-        return tasks.reduce((acc: any, task: any) => {
+        const acc = tasks.reduce((groups: any, task: any) => {
             let groupName = 'General Tasks';
 
             if (task.team_id) {
@@ -172,11 +194,34 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
                 }
             }
 
-            if (!acc[groupName]) acc[groupName] = [];
-            acc[groupName].push(task);
-            return acc;
+            if (!groups[groupName]) groups[groupName] = [];
+            groups[groupName].push(task);
+            return groups;
         }, {});
-    }, [tasks, teams, users]);
+
+        Object.keys(acc).forEach((groupName) => {
+            acc[groupName].sort((a: any, b: any) => {
+                const aDates = getTaskDates(a);
+                const bDates = getTaskDates(b);
+
+                const startDiff = aDates.start.getTime() - bDates.start.getTime();
+                if (startDiff !== 0) return startDiff;
+
+                const dueDiff = aDates.due.getTime() - bDates.due.getTime();
+                if (dueDiff !== 0) return dueDiff;
+
+                if (Boolean(a.is_milestone) !== Boolean(b.is_milestone)) {
+                    return a.is_milestone ? -1 : 1;
+                }
+
+                const aCreated = parseLocalDate(a.created_at)?.getTime() || 0;
+                const bCreated = parseLocalDate(b.created_at)?.getTime() || 0;
+                return aCreated - bCreated;
+            });
+        });
+
+        return acc;
+    }, [tasks, teams, users, tempDates]);
 
     const taskYPositions = useMemo(() => {
         const positions: Record<string, number> = {};

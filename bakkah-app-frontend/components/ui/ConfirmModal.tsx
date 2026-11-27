@@ -87,7 +87,7 @@ export default function ConfirmModal({
                     onClick={onClose}
                     disabled={isLoading}
                     aria-label="Close"
-                    className="absolute top-4 right-4 p-1.5 rounded-xl text-slate-500 hover:text-slate-200 hover:bg-white/[0.06] transition-colors disabled:opacity-40 cursor-pointer"
+                    className="absolute top-4 right-4 z-20 p-1.5 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-white/[0.08] transition-colors disabled:opacity-40 cursor-pointer"
                 >
                     <X size={17} strokeWidth={2} />
                 </button>

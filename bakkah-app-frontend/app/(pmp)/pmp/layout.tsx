@@ -9,6 +9,8 @@ import CreateFolderModal from '@/components/pmp/sidebar/CreateFolderModal';
 import SpaceSettingsModal from '@/components/pmp/SpaceSettings/SpaceSettingsModal';
 import PrimarySidebar from '@/components/pmp/sidebar/PrimarySidebar';
 import WorkspaceSidebar from '@/components/pmp/sidebar/WorkspaceSidebar';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+import { pmpCache } from '@/lib/pmpCache';
 
 export default function PmpLayout({ children }: { children: React.ReactNode }) {
     const pmp = usePmpLayout();
@@ -39,12 +41,43 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
         );
     }
 
+    const deleteModals = [
+        {
+            key: 'project',
+            item: pmp.projectToDelete,
+            close: () => pmp.setProjectToDelete(null),
+            confirm: pmp.handleDeleteProject,
+            title: 'Delete Project?',
+            desc: 'All tasks inside it will be permanently lost.',
+        },
+        {
+            key: 'space',
+            item: pmp.spaceToDelete,
+            close: () => pmp.setSpaceToDelete(null),
+            confirm: pmp.handleDeleteSpace,
+            title: 'Delete Workspace?',
+            desc: 'All folders, projects, and tasks inside it will be permanently lost.',
+        },
+        {
+            key: 'folder',
+            item: pmp.folderToDelete,
+            close: () => pmp.setFolderToDelete(null),
+            confirm: pmp.handleDeleteFolder,
+            title: 'Delete Folder?',
+            desc: 'All projects inside it will be permanently lost.',
+        },
+    ];
+
     return (
         <div className="pmp-dark flex h-screen bg-[#0B0F1A] overflow-hidden font-sans text-slate-200 selection:bg-[#1E5A7A] selection:text-white">
             <PrimarySidebar
                 isSidebarOpen={pmp.isSidebarOpen}
                 setIsSidebarOpen={pmp.setIsSidebarOpen}
                 pathname={pmp.pathname}
+                onInvitationResponded={() => {
+                    pmpCache.clear();
+                    pmp.fetchData();
+                }}
             />
 
             <WorkspaceSidebar
@@ -86,9 +119,8 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                     <div className="flex items-center gap-4 relative">
                         <div className="relative group" ref={pmp.searchRef}>
                             <Search
-                                className={`absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-                                    pmp.isSearchOpen ? 'text-[#38BDF8]' : 'text-slate-500 group-focus-within:text-[#38BDF8]'
-                                }`}
+                                className={`absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${pmp.isSearchOpen ? 'text-[#38BDF8]' : 'text-slate-500 group-focus-within:text-[#38BDF8]'
+                                    }`}
                                 size={15}
                                 strokeWidth={2}
                             />
@@ -103,11 +135,10 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                     pmp.setIsSearchOpen(true);
                                 }}
                                 onFocus={() => pmp.setIsSearchOpen(true)}
-                                className={`bg-[#111827] border text-xs md:text-sm text-slate-100 placeholder-slate-500 rounded-xl pl-10 pr-16 py-2 focus:outline-none transition-all duration-200 ${
-                                    pmp.isSearchOpen
+                                className={`bg-[#111827] border text-xs md:text-sm text-slate-100 placeholder-slate-500 rounded-xl pl-10 pr-16 py-2 focus:outline-none transition-all duration-200 ${pmp.isSearchOpen
                                         ? 'border-[#38BDF8]/50 ring-4 ring-[#38BDF8]/10 w-72 md:w-80'
                                         : 'border-white/[0.08] hover:border-white/[0.15] w-56 md:w-64'
-                                }`}
+                                    }`}
                             />
 
                             {pmp.searchQuery ? (
@@ -127,7 +158,7 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                 <div className="absolute top-full right-0 mt-2 w-80 bg-[#131C2E] border border-white/[0.1] rounded-2xl shadow-2xl shadow-black/70 overflow-hidden z-50 max-h-[400px] overflow-y-auto animate-fade-in-up">
                                     {pmp.filteredProjects.length === 0 && pmp.filteredTasks.length === 0 ? (
                                         <div className="p-6 text-center text-xs text-slate-400 font-medium">
-                                            No results found for "{pmp.searchQuery}"
+                                            No results found for &quot;{pmp.searchQuery}&quot;
                                         </div>
                                     ) : (
                                         <div className="py-2">
@@ -230,30 +261,26 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
             />
 
             {/* Unified Delete Confirmation Modals */}
-            {[
-                { item: pmp.projectToDelete, close: () => pmp.setProjectToDelete(null), confirm: pmp.handleDeleteProject, title: 'Delete Project?', desc: 'All tasks inside it will be permanently lost.' },
-                { item: pmp.spaceToDelete, close: () => pmp.setSpaceToDelete(null), confirm: pmp.handleDeleteSpace, title: 'Delete Workspace?', desc: 'All folders, projects, and tasks inside it will be permanently lost.' },
-                { item: pmp.folderToDelete, close: () => pmp.setFolderToDelete(null), confirm: pmp.handleDeleteFolder, title: 'Delete Folder?', desc: 'All projects inside it will be permanently lost.' }
-            ].map((modal, idx) => modal.item && (
-                <div key={idx} className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={modal.close} />
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-md p-8 animate-fade-in-up z-10 text-center">
-                        <div className="w-14 h-14 bg-[#B03052]/15 text-[#F43F5E] rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[#B03052]/30">
-                            <Trash2 size={26} strokeWidth={1.75} />
-                        </div>
-                        <h2 className="text-xl font-bold text-slate-100 mb-2">{modal.title}</h2>
-                        <p className="text-sm text-slate-400 mb-7 leading-relaxed">
-                            Are you sure you want to delete <strong className="text-slate-100 px-1">{modal.item.name}</strong>?<br />
+            {deleteModals.map((modal) => (
+                <ConfirmModal
+                    key={modal.key}
+                    isOpen={!!modal.item}
+                    onClose={modal.close}
+                    onConfirm={modal.confirm}
+                    title={modal.title}
+                    description={
+                        <>
+                            Are you sure you want to delete{' '}
+                            <span className="font-bold text-slate-100">{modal.item?.name}</span>?
+                            <br />
                             {modal.desc}
-                        </p>
-                        <div className="flex gap-3">
-                            <button onClick={modal.close} disabled={pmp.isDeleting} className="flex-1 px-5 py-3 bg-white/[0.05] text-slate-300 font-semibold rounded-xl hover:bg-white/[0.1] transition-colors border border-white/[0.08]">Cancel</button>
-                            <button onClick={modal.confirm} disabled={pmp.isDeleting} className="flex-1 px-5 py-3 bg-[#B03052] text-white font-semibold rounded-xl hover:bg-[#932643] transition-colors shadow-lg shadow-[#B03052]/20 flex items-center justify-center gap-2">
-                                {pmp.isDeleting ? <Loader2 size={16} className="animate-spin" /> : 'Yes, Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                        </>
+                    }
+                    confirmText="Yes, Delete"
+                    variant="danger"
+                    icon={<Trash2 size={24} strokeWidth={1.75} />}
+                    isLoading={pmp.isDeleting}
+                />
             ))}
         </div>
     );

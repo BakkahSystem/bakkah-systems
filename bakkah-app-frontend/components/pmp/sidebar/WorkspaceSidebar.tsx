@@ -54,16 +54,17 @@ export default function WorkspaceSidebar(props: Props) {
         setActiveMenuId(activeMenuId === id ? null : id);
     };
 
-    const handleRenameSubmit = async () => {
-        if (!itemToRename || !newName.trim()) return;
+    const handleRenameSubmit = async (e?: React.FormEvent) => {
+        if (e) e.preventDefault();
+        if (!itemToRename || !newName.trim() || isRenaming) return;
         setIsRenaming(true);
         try {
             if (itemToRename.type === 'space') {
-                await PmpService.updateSpace(itemToRename.id, { name: newName });
+                await PmpService.updateSpace(itemToRename.id, { name: newName.trim() });
             } else if (itemToRename.type === 'folder') {
-                await PmpService.updateFolder(itemToRename.id, { name: newName });
+                await PmpService.updateFolder(itemToRename.id, { name: newName.trim() });
             } else if (itemToRename.type === 'project') {
-                await PmpService.updateProject(itemToRename.id, { name: newName });
+                await PmpService.updateProject(itemToRename.id, { name: newName.trim() });
             }
             if (props.refreshData) props.refreshData();
             setItemToRename(null);
@@ -87,8 +88,9 @@ export default function WorkspaceSidebar(props: Props) {
                     </span>
                 </div>
                 <button
+                    type="button"
                     onClick={() => props.setIsCreateSpaceModalOpen(true)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E5A7A]/25 text-[#38BDF8] border border-[#38BDF8]/25 hover:bg-[#1E5A7A] hover:text-white transition-all text-[11px] font-bold"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1E5A7A]/25 text-[#38BDF8] border border-[#38BDF8]/25 hover:bg-[#1E5A7A] hover:text-white transition-all text-[11px] font-bold cursor-pointer"
                 >
                     <Plus size={13} strokeWidth={2.5} /> New
                 </button>
@@ -111,14 +113,14 @@ export default function WorkspaceSidebar(props: Props) {
                         return (
                             <div key={space.id} className="rounded-2xl bg-white/[0.02] border border-white/[0.04] p-1.5">
                                 {/* Space Row */}
-                                <div className={`group flex items-center gap-1.5 px-2 py-2 rounded-xl transition-all ${
-                                    isSpaceActive
+                                <div className={`group flex items-center gap-1.5 px-2 py-2 rounded-xl transition-all ${isSpaceActive
                                         ? 'bg-gradient-to-r from-[#1E5A7A]/35 to-transparent border-l-2 border-[#38BDF8]'
                                         : 'hover:bg-white/[0.05]'
-                                }`}>
+                                    }`}>
                                     <button
+                                        type="button"
                                         onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.toggleSpace(space.id, e); }}
-                                        className="p-1 text-slate-500 hover:text-[#38BDF8] transition-colors shrink-0"
+                                        className="p-1 text-slate-500 hover:text-[#38BDF8] transition-colors shrink-0 cursor-pointer"
                                     >
                                         {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                     </button>
@@ -133,26 +135,26 @@ export default function WorkspaceSidebar(props: Props) {
                                     </Link>
 
                                     <div className="relative shrink-0" ref={activeMenuId === space.id ? menuRef : null}>
-                                        <button onClick={(e) => handleMenuClick(space.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-lg opacity-0 group-hover:opacity-100 transition-all">
+                                        <button type="button" onClick={(e) => handleMenuClick(space.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-lg opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
                                             <MoreHorizontal size={14} />
                                         </button>
 
                                         {activeMenuId === space.id && (
                                             <div className="absolute right-0 top-full mt-1 w-48 bg-[#151F33] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 py-1.5 z-50">
-                                                <button onClick={(e) => { e.stopPropagation(); setItemToRename({ id: space.id, type: 'space', name: space.name }); setNewName(space.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                <button type="button" onClick={(e) => { e.stopPropagation(); setItemToRename({ id: space.id, type: 'space', name: space.name }); setNewName(space.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                     <Edit2 size={13} /> Rename
                                                 </button>
-                                                <button onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewFolder(space.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                <button type="button" onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewFolder(space.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                     <FolderIcon size={13} /> Add Folder
                                                 </button>
-                                                <button onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewProject(space.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                <button type="button" onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewProject(space.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                     <Plus size={13} /> Add Project
                                                 </button>
-                                                <button onClick={(e) => { e.stopPropagation(); props.setSpaceForSettings(space); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                <button type="button" onClick={(e) => { e.stopPropagation(); props.setSpaceForSettings(space); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                     <Settings size={13} /> Settings
                                                 </button>
                                                 <div className="h-px bg-white/[0.08] my-1" />
-                                                <button onClick={(e) => { e.stopPropagation(); props.setSpaceToDelete(space); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2">
+                                                <button type="button" onClick={(e) => { e.stopPropagation(); props.setSpaceToDelete(space); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2 cursor-pointer">
                                                     <Trash2 size={13} /> Delete
                                                 </button>
                                             </div>
@@ -170,14 +172,14 @@ export default function WorkspaceSidebar(props: Props) {
 
                                             return (
                                                 <div key={folder.id}>
-                                                    <div className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all ${
-                                                        isFolderActive
+                                                    <div className={`group flex items-center gap-1.5 px-2 py-1.5 rounded-lg transition-all ${isFolderActive
                                                             ? 'bg-gradient-to-r from-[#1E5A7A]/30 to-transparent border-l-2 border-[#38BDF8]'
                                                             : 'hover:bg-white/[0.04]'
-                                                    }`}>
+                                                        }`}>
                                                         <button
+                                                            type="button"
                                                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.toggleFolder(folder.id, e); }}
-                                                            className="p-0.5 text-slate-500 hover:text-[#38BDF8] shrink-0"
+                                                            className="p-0.5 text-slate-500 hover:text-[#38BDF8] shrink-0 cursor-pointer"
                                                         >
                                                             {isFolderExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                                                         </button>
@@ -193,19 +195,19 @@ export default function WorkspaceSidebar(props: Props) {
                                                         </Link>
 
                                                         <div className="relative shrink-0" ref={activeMenuId === folder.id ? menuRef : null}>
-                                                            <button onClick={(e) => handleMenuClick(folder.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all">
+                                                            <button type="button" onClick={(e) => handleMenuClick(folder.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
                                                                 <MoreHorizontal size={13} />
                                                             </button>
                                                             {activeMenuId === folder.id && (
                                                                 <div className="absolute right-0 top-full mt-1 w-40 bg-[#151F33] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 py-1.5 z-50">
-                                                                    <button onClick={(e) => { e.stopPropagation(); setItemToRename({ id: folder.id, type: 'folder', name: folder.name }); setNewName(folder.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                                    <button type="button" onClick={(e) => { e.stopPropagation(); setItemToRename({ id: folder.id, type: 'folder', name: folder.name }); setNewName(folder.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                                         <Edit2 size={13} /> Rename
                                                                     </button>
-                                                                    <button onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewProject(space.id); props.setFolderIdForNewProject(folder.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                                    <button type="button" onClick={(e) => { e.stopPropagation(); props.setSpaceIdForNewProject(space.id); props.setFolderIdForNewProject(folder.id); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                                         <Plus size={13} /> Add Project
                                                                     </button>
                                                                     <div className="h-px bg-white/[0.08] my-1" />
-                                                                    <button onClick={(e) => { e.stopPropagation(); props.setFolderToDelete(folder); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2">
+                                                                    <button type="button" onClick={(e) => { e.stopPropagation(); props.setFolderToDelete(folder); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2 cursor-pointer">
                                                                         <Trash2 size={13} /> Delete
                                                                     </button>
                                                                 </div>
@@ -219,11 +221,10 @@ export default function WorkspaceSidebar(props: Props) {
                                                             {props.projects.filter(p => p.folder_id === folder.id).map(project => {
                                                                 const isProjActive = props.pathname === `/pmp/projects/${project.id}`;
                                                                 return (
-                                                                    <div key={project.id} className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-all ${
-                                                                        isProjActive
+                                                                    <div key={project.id} className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-all ${isProjActive
                                                                             ? 'bg-gradient-to-r from-[#1E5A7A]/35 to-transparent border-l-2 border-[#38BDF8]'
                                                                             : 'hover:bg-white/[0.04]'
-                                                                    }`}>
+                                                                        }`}>
                                                                         <Link href={`/pmp/projects/${project.id}`} className="flex items-center gap-2 flex-1 min-w-0">
                                                                             <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isProjActive ? 'bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]' : 'bg-slate-600 group-hover:bg-slate-400'}`} />
                                                                             <span className={`text-xs font-semibold truncate ${isProjActive ? 'text-[#38BDF8] font-bold' : 'text-slate-400 group-hover:text-slate-100'}`}>
@@ -231,16 +232,16 @@ export default function WorkspaceSidebar(props: Props) {
                                                                             </span>
                                                                         </Link>
                                                                         <div className="relative shrink-0" ref={activeMenuId === project.id ? menuRef : null}>
-                                                                            <button onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all">
+                                                                            <button type="button" onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
                                                                                 <MoreHorizontal size={13} />
                                                                             </button>
                                                                             {activeMenuId === project.id && (
                                                                                 <div className="absolute right-0 top-full mt-1 w-32 bg-[#151F33] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 py-1.5 z-50">
-                                                                                    <button onClick={(e) => { e.stopPropagation(); setItemToRename({ id: project.id, type: 'project', name: project.name }); setNewName(project.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                                                    <button type="button" onClick={(e) => { e.stopPropagation(); setItemToRename({ id: project.id, type: 'project', name: project.name }); setNewName(project.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                                                         <Edit2 size={13} /> Rename
                                                                                     </button>
                                                                                     <div className="h-px bg-white/[0.08] my-1" />
-                                                                                    <button onClick={(e) => { e.stopPropagation(); props.setProjectToDelete(project); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2">
+                                                                                    <button type="button" onClick={(e) => { e.stopPropagation(); props.setProjectToDelete(project); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2 cursor-pointer">
                                                                                         <Trash2 size={13} /> Delete
                                                                                     </button>
                                                                                 </div>
@@ -259,11 +260,10 @@ export default function WorkspaceSidebar(props: Props) {
                                         {props.projects.filter(p => p.space_id === space.id && !p.folder_id).map(project => {
                                             const isProjActive = props.pathname === `/pmp/projects/${project.id}`;
                                             return (
-                                                <div key={project.id} className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-all ${
-                                                    isProjActive
+                                                <div key={project.id} className={`group flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-all ${isProjActive
                                                         ? 'bg-gradient-to-r from-[#1E5A7A]/35 to-transparent border-l-2 border-[#38BDF8]'
                                                         : 'hover:bg-white/[0.04]'
-                                                }`}>
+                                                    }`}>
                                                     <Link href={`/pmp/projects/${project.id}`} className="flex items-center gap-2 flex-1 min-w-0">
                                                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isProjActive ? 'bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]' : 'bg-slate-600 group-hover:bg-slate-400'}`} />
                                                         <span className={`text-xs font-semibold truncate ${isProjActive ? 'text-[#38BDF8] font-bold' : 'text-slate-400 group-hover:text-slate-100'}`}>
@@ -271,16 +271,16 @@ export default function WorkspaceSidebar(props: Props) {
                                                         </span>
                                                     </Link>
                                                     <div className="relative shrink-0" ref={activeMenuId === project.id ? menuRef : null}>
-                                                        <button onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all">
+                                                        <button type="button" onClick={(e) => handleMenuClick(project.id, e)} className="p-1 text-slate-500 hover:text-slate-200 hover:bg-white/[0.08] rounded-md opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
                                                             <MoreHorizontal size={13} />
                                                         </button>
                                                         {activeMenuId === project.id && (
                                                             <div className="absolute right-0 top-full mt-1 w-32 bg-[#151F33] border border-white/[0.1] rounded-xl shadow-2xl shadow-black/70 py-1.5 z-50">
-                                                                <button onClick={(e) => { e.stopPropagation(); setItemToRename({ id: project.id, type: 'project', name: project.name }); setNewName(project.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2">
+                                                                <button type="button" onClick={(e) => { e.stopPropagation(); setItemToRename({ id: project.id, type: 'project', name: project.name }); setNewName(project.name); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-slate-200 hover:bg-white/[0.06] flex items-center gap-2 cursor-pointer">
                                                                     <Edit2 size={13} /> Rename
                                                                 </button>
                                                                 <div className="h-px bg-white/[0.08] my-1" />
-                                                                <button onClick={(e) => { e.stopPropagation(); props.setProjectToDelete(project); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2">
+                                                                <button type="button" onClick={(e) => { e.stopPropagation(); props.setProjectToDelete(project); setActiveMenuId(null); }} className="w-full text-left px-4 py-2 text-xs font-bold text-[#F43F5E] hover:bg-[#B03052]/15 flex items-center gap-2 cursor-pointer">
                                                                     <Trash2 size={13} /> Delete
                                                                 </button>
                                                             </div>
@@ -317,23 +317,37 @@ export default function WorkspaceSidebar(props: Props) {
             {/* Rename Modal */}
             {itemToRename && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => setItemToRename(null)} />
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 animate-fade-in-up z-10">
+                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => !isRenaming && setItemToRename(null)} />
+                    <form
+                        onSubmit={handleRenameSubmit}
+                        className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 animate-fade-in-up z-10"
+                    >
                         <h3 className="text-xl font-black text-slate-100 mb-4 capitalize">Rename {itemToRename.type}</h3>
                         <input
                             type="text"
-                            defaultValue={itemToRename.name}
+                            value={newName}
                             onChange={(e) => setNewName(e.target.value)}
                             autoFocus
                             className="w-full px-4 py-3 bg-[#0B0F1A] border border-white/[0.1] rounded-xl text-sm font-bold text-slate-100 focus:outline-none focus:border-[#38BDF8] mb-6"
                         />
                         <div className="flex gap-3">
-                            <button onClick={() => setItemToRename(null)} className="flex-1 px-4 py-3 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors">Cancel</button>
-                            <button onClick={handleRenameSubmit} disabled={isRenaming} className="flex-1 px-4 py-3 bg-[#1E5A7A] text-white font-bold rounded-xl hover:bg-[#2A6B8F] transition-colors shadow-lg">
+                            <button
+                                type="button"
+                                onClick={() => setItemToRename(null)}
+                                disabled={isRenaming}
+                                className="flex-1 px-4 py-3 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isRenaming || !newName.trim()}
+                                className="flex-1 px-4 py-3 bg-[#1E5A7A] text-white font-bold rounded-xl hover:bg-[#2A6B8F] transition-colors shadow-lg disabled:opacity-50 cursor-pointer"
+                            >
                                 {isRenaming ? 'Saving...' : 'Save'}
                             </button>
                         </div>
-                    </div>
+                    </form>
                 </div>
             )}
         </aside>

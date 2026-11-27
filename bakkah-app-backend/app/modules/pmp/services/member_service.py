@@ -1,7 +1,11 @@
+import os
 from fastapi import HTTPException
 from app.core.database import supabase
 from app.modules.pmp.schemas.member import SpaceMemberCreate, InvitationCreate
 from app.modules.pmp.services.email_service import send_real_email
+
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
+
 
 class MemberService:
     @staticmethod
@@ -12,9 +16,16 @@ class MemberService:
     @staticmethod
     def create_invitation(data: InvitationCreate, user_id: str, background_tasks):
         space_id_str = str(data.space_id)
-        
-        existing_invite = supabase.table("invitations").select("*").eq("space_id", space_id_str).eq("email", data.email).execute()
-        
+        normalized_email = data.email.strip().lower()
+
+        existing_invite = (
+            supabase.table("invitations")
+            .select("*")
+            .eq("space_id", space_id_str)
+            .ilike("email", normalized_email)
+            .execute()
+        )
+
         if existing_invite.data:
             old_invite = existing_invite.data[0]
             if old_invite["status"] == "pending":
@@ -24,23 +35,60 @@ class MemberService:
 
         dump = data.model_dump()
         dump["space_id"] = space_id_str
+        dump["email"] = normalized_email
         dump["created_by"] = user_id
-        
+
         try:
             response = supabase.table("invitations").insert(dump).execute()
             invite = response.data[0]
-            
-            invite_token = invite.get("token") or invite["id"] 
-            invite_link = f"http://localhost:3000/pmp/invitations/{invite_token}"
-            
+
+            # جلب اسم المساحة إن أمكن
+            space_name = "a workspace"
+            try:
+                space_res = supabase.table("spaces").select("name").eq("id", space_id_str).execute()
+                if space_res.data and space_res.data[0].get("name"):
+                    space_name = space_res.data[0]["name"]
+            except Exception:
+                pass
+
+            # إرسال إشعار داخل الموقع إذا كان المدعو يملك حساباً في profiles
+            try:
+                profile_res = (
+                    supabase.table("profiles")
+                    .select("id")
+                    .ilike("email", normalized_email)
+                    .execute()
+                )
+                if profile_res.data:
+                    invited_user_id = profile_res.data[0]["id"]
+                    supabase.table("notifications").insert({
+                        "user_id": invited_user_id,
+                        "title": "Workspace Invitation",
+                        "message": f"You have been invited to join '{space_name}' as {data.role}.",
+                        "is_read": False,
+                        "metadata": {
+                            "type": "workspace_invitation",
+                            "invitation_id": str(invite["id"]),
+                            "space_id": space_id_str,
+                            "role": data.role,
+                        },
+                    }).execute()
+            except Exception as notif_err:
+                print("In-app invitation notification warning:", notif_err)
+
+            invite_token = invite.get("token") or invite["id"]
+            invite_link = f"{FRONTEND_URL.rstrip('/')}/pmp/invitations/{invite_token}"
+
             html_body = f"""
             <h3>You have been invited!</h3>
-            <p>You have been invited to join a workspace on Bakkah PMP as a <b>{data.role}</b>.</p>
+            <p>You have been invited to join <b>{space_name}</b> on Bakkah PMP as a <b>{data.role}</b>.</p>
             <a href="{invite_link}" style="display:inline-block; padding:10px 20px; background:#1E5A7A; color:#fff; text-decoration:none; border-radius:8px;">View Invitation</a>
             """
-            background_tasks.add_task(send_real_email, data.email, "Workspace Invitation - Bakkah PMP", html_body)
-            
+            background_tasks.add_task(send_real_email, normalized_email, "Workspace Invitation - Bakkah PMP", html_body)
+
             return invite
+        except HTTPException:
+            raise
         except Exception as e:
             if "duplicate key" in str(e).lower():
                 raise HTTPException(status_code=400, detail="Invitation already sent to this email.")
@@ -48,15 +96,24 @@ class MemberService:
 
     @staticmethod
     def get_space_invitations(space_id: str):
-        response = supabase.table("invitations").select("*").eq("space_id", space_id).eq("status", "pending").execute()
+        response = (
+            supabase.table("invitations")
+            .select("*")
+            .eq("space_id", space_id)
+            .eq("status", "pending")
+            .execute()
+        )
         return response.data
 
     @staticmethod
     def respond_to_invitation(invite_id: str, user_id: str, action: str):
+        if action not in ["accept", "decline"]:
+            raise HTTPException(status_code=400, detail="Invalid action. Must be 'accept' or 'decline'.")
+
         invite_res = supabase.table("invitations").select("*").eq("id", invite_id).execute()
         if not invite_res.data:
             raise HTTPException(status_code=404, detail="Invitation not found")
-        
+
         invite = invite_res.data[0]
         if invite["status"] != "pending":
             raise HTTPException(status_code=400, detail="Invitation already processed")
@@ -65,22 +122,28 @@ class MemberService:
         supabase.table("invitations").update({"status": new_status}).eq("id", invite_id).execute()
 
         if action == "accept":
-            try:
+            existing_member = (
+                supabase.table("space_members")
+                .select("user_id")
+                .eq("space_id", invite["space_id"])
+                .eq("user_id", user_id)
+                .execute()
+            )
+            if not existing_member.data:
                 supabase.table("space_members").insert({
                     "space_id": invite["space_id"],
                     "user_id": user_id,
-                    "role": invite["role"]
+                    "role": invite["role"],
                 }).execute()
-            except:
-                pass 
 
         notification_title = "Invitation Accepted" if action == "accept" else "Invitation Declined"
         notification_msg = f"{invite['email']} has {new_status} your workspace invitation."
-        
+
         supabase.table("notifications").insert({
             "user_id": invite["created_by"],
             "title": notification_title,
-            "message": notification_msg
+            "message": notification_msg,
+            "is_read": False,
         }).execute()
 
-        return {"message": f"Invitation {new_status} successfully"}
+        return {"message": f"Invitation {new_status} successfully", "space_id": invite["space_id"]}

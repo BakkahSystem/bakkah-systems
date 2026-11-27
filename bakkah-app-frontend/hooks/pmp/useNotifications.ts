@@ -4,13 +4,17 @@ import { useState, useEffect } from 'react';
 import { PmpService } from '@/services/pmp.service';
 import { AppNotification } from '@/types/pmp.types';
 
-export function useNotifications() {
+interface UseNotificationsOptions {
+    onInvitationResponded?: () => void;
+}
+
+export function useNotifications(options?: UseNotificationsOptions) {
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<AppNotification[]>([]);
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [respondingId, setRespondingId] = useState<string | null>(null);
 
     const fetchNotifs = async () => {
-        // ميبعتش Request لو التاب مش مفتوح قدام اليوزر
         if (typeof document !== 'undefined' && document.hidden) return;
         try {
             const data = await PmpService.getNotifications();
@@ -59,6 +63,32 @@ export function useNotifications() {
         }
     };
 
+    const handleRespondInvitation = async (
+        e: React.MouseEvent,
+        notificationId: string,
+        invitationId: string,
+        action: 'accept' | 'decline'
+    ) => {
+        e.stopPropagation();
+        setRespondingId(notificationId);
+        try {
+            await PmpService.respondToInvitation(invitationId, action);
+            setNotifications(prev => prev.filter(n => n.id !== notificationId));
+            try {
+                await PmpService.deleteNotification(notificationId);
+            } catch {
+                // تجاهل لو الإشعار اتمسح أو اتحدث بالفعل
+            }
+            if (options?.onInvitationResponded) {
+                options.onInvitationResponded();
+            }
+        } catch (error) {
+            console.error(`Failed to ${action} invitation`, error);
+        } finally {
+            setRespondingId(null);
+        }
+    };
+
     const unreadCount = notifications.filter(n => !n.is_read).length;
 
     return {
@@ -66,8 +96,10 @@ export function useNotifications() {
         setIsOpen,
         notifications,
         deletingId,
+        respondingId,
         unreadCount,
         handleOpen,
         handleDelete,
+        handleRespondInvitation,
     };
 }

@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Paperclip, Loader2, FileText, Image as ImageIcon, Download, Plus, Trash2, AlertTriangle } from 'lucide-react';
+import { Paperclip, Loader2, FileText, Image as ImageIcon, Download, Plus, Trash2 } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { pmpCache } from '@/lib/pmpCache';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 interface Attachment {
     id: string;
@@ -21,7 +22,7 @@ export default function TaskAttachments({ taskId }: { taskId: string }) {
     const [isLoading, setIsLoading] = useState(!cached);
     const [isUploading, setIsUploading] = useState(false);
 
-    const [attachmentToDelete, setAttachmentToDelete] = useState<string | null>(null);
+    const [attachmentToDelete, setAttachmentToDelete] = useState<Attachment | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -75,9 +76,9 @@ export default function TaskAttachments({ taskId }: { taskId: string }) {
 
         setIsDeleting(true);
         try {
-            await PmpService.deleteAttachment(attachmentToDelete);
+            await PmpService.deleteAttachment(attachmentToDelete.id);
             setAttachments(prev => {
-                const updated = prev.filter(att => att.id !== attachmentToDelete);
+                const updated = prev.filter(att => att.id !== attachmentToDelete.id);
                 pmpCache.set(cacheKey, updated);
                 return updated;
             });
@@ -116,7 +117,7 @@ export default function TaskAttachments({ taskId }: { taskId: string }) {
                 <button
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isUploading}
-                    className="flex items-center gap-1.5 text-xs font-bold text-[#38BDF8] bg-[#1E5A7A]/25 border border-[#38BDF8]/25 hover:bg-[#1E5A7A]/40 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1.5 text-xs font-bold text-[#38BDF8] bg-[#1E5A7A]/25 border border-[#38BDF8]/25 hover:bg-[#1E5A7A]/40 px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                 >
                     {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                     Add File
@@ -152,8 +153,8 @@ export default function TaskAttachments({ taskId }: { taskId: string }) {
                                     <Download size={15} />
                                 </a>
                                 <button
-                                    onClick={() => setAttachmentToDelete(att.id)}
-                                    className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors"
+                                    onClick={() => setAttachmentToDelete(att)}
+                                    className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors cursor-pointer"
                                 >
                                     <Trash2 size={15} />
                                 </button>
@@ -163,28 +164,23 @@ export default function TaskAttachments({ taskId }: { taskId: string }) {
                 )}
             </div>
 
-            {attachmentToDelete && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => setAttachmentToDelete(null)} />
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center animate-fade-in-up z-10">
-                        <div className="w-16 h-16 bg-[#B03052]/15 text-[#F43F5E] rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[#B03052]/30">
-                            <AlertTriangle size={30} strokeWidth={2.5} />
-                        </div>
-                        <h3 className="text-xl font-black text-slate-100 mb-2">Delete File?</h3>
-                        <p className="text-sm text-slate-400 font-medium mb-8 leading-relaxed">
-                            Are you sure you want to delete this attachment? This action cannot be undone.
-                        </p>
-                        <div className="flex gap-3">
-                            <button onClick={() => setAttachmentToDelete(null)} disabled={isDeleting} className="flex-1 px-4 py-3 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors border border-white/[0.08]">
-                                Cancel
-                            </button>
-                            <button onClick={handleConfirmDelete} disabled={isDeleting} className="flex-1 px-4 py-3 bg-[#B03052] text-white font-bold rounded-xl hover:bg-[#932643] transition-colors flex items-center justify-center gap-2">
-                                {isDeleting ? <Loader2 size={16} className="animate-spin" /> : 'Yes, Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmModal
+                isOpen={!!attachmentToDelete}
+                onClose={() => setAttachmentToDelete(null)}
+                onConfirm={handleConfirmDelete}
+                title="Delete File?"
+                description={
+                    <>
+                        Are you sure you want to delete{' '}
+                        <span className="font-bold text-slate-100">{attachmentToDelete?.file_name}</span>?
+                        This action cannot be undone.
+                    </>
+                }
+                confirmText="Yes, Delete"
+                variant="danger"
+                icon={<Trash2 size={24} strokeWidth={1.75} />}
+                isLoading={isDeleting}
+            />
         </div>
     );
 }

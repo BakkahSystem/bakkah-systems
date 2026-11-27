@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Layers, Plus, Loader2, Trash2, ChevronDown } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { SpaceTeam, SpaceMember } from '@/types/pmp.types';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 interface Props {
     spaceId: string;
@@ -18,7 +19,7 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
     const [newTeamName, setNewTeamName] = useState('');
     const [isCreatingTeam, setIsCreatingTeam] = useState(false);
     const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
-    const [teamToDelete, setTeamToDelete] = useState<string | null>(null);
+    const [teamToDelete, setTeamToDelete] = useState<SpaceTeam | null>(null);
 
     const handleCreateTeam = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -40,10 +41,11 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
 
     const confirmDeleteTeam = async () => {
         if (!teamToDelete) return;
-        setProcessingId(`delete-team-${teamToDelete}`);
+        const teamId = teamToDelete.id;
+        setProcessingId(`delete-team-${teamId}`);
         try {
-            await PmpService.deleteTeam(spaceId, teamToDelete);
-            setTeams(prev => prev.filter(t => t.id !== teamToDelete));
+            await PmpService.deleteTeam(spaceId, teamId);
+            setTeams(prev => prev.filter(t => t.id !== teamId));
             setMessage({ type: 'success', text: 'Team deleted successfully.' });
         } catch (error: any) {
             setMessage({ type: 'error', text: error.message || 'Failed to delete team.' });
@@ -81,7 +83,7 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                         <input type="text" value={newTeamName} onChange={e => setNewTeamName(e.target.value)} placeholder="e.g. Design Team" className="w-full pl-10 pr-4 py-2.5 bg-[#0B0F1A] border border-white/[0.1] rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-[#38BDF8] transition-all font-medium" required />
                     </div>
                 </div>
-                <button type="submit" disabled={isCreatingTeam || !newTeamName.trim()} className="w-full sm:w-auto px-6 py-2.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] text-white rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-60">
+                <button type="submit" disabled={isCreatingTeam || !newTeamName.trim()} className="w-full sm:w-auto px-6 py-2.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] text-white rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer">
                     {isCreatingTeam ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Create Team
                 </button>
             </form>
@@ -118,7 +120,7 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
-                                    <button onClick={(e) => { e.stopPropagation(); setTeamToDelete(team.id); }} disabled={processingId === `delete-team-${team.id}`} className="p-1.5 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors">
+                                    <button onClick={(e) => { e.stopPropagation(); setTeamToDelete(team); }} disabled={processingId === `delete-team-${team.id}`} className="p-1.5 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors cursor-pointer">
                                         {processingId === `delete-team-${team.id}` ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                                     </button>
                                     <ChevronDown size={18} className={`text-slate-400 transition-transform ${expandedTeamId === team.id ? 'rotate-180' : ''}`} />
@@ -150,7 +152,7 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                                                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${color}`}>{initials}</div>
                                                         <p className="text-sm font-bold text-slate-200">{name}</p>
                                                     </div>
-                                                    <button onClick={() => toggleTeamMember(team.id, member.user_id, isMember)} disabled={processingId === procId} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all border w-24 flex justify-center ${
+                                                    <button onClick={() => toggleTeamMember(team.id, member.user_id, isMember)} disabled={processingId === procId} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all border w-24 flex justify-center cursor-pointer ${
                                                         isMember
                                                             ? 'bg-[#B03052]/15 text-[#F43F5E] border-[#B03052]/30 hover:bg-[#B03052]/25'
                                                             : 'bg-[#1E5A7A]/25 text-[#38BDF8] border-[#38BDF8]/30 hover:bg-[#1E5A7A]/40'
@@ -168,24 +170,23 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                 )}
             </div>
 
-            {teamToDelete && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => setTeamToDelete(null)} />
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center animate-fade-in-up z-10">
-                        <div className="w-16 h-16 bg-[#B03052]/15 text-[#F43F5E] rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[#B03052]/30">
-                            <Trash2 size={30} strokeWidth={2.5} />
-                        </div>
-                        <h3 className="text-2xl font-black text-slate-100 mb-2">Delete Team?</h3>
-                        <p className="text-sm text-slate-400 font-medium mb-8 leading-relaxed">Are you sure you want to delete this team? This action cannot be undone and will remove all members from it.</p>
-                        <div className="flex gap-3">
-                            <button onClick={() => setTeamToDelete(null)} disabled={processingId === `delete-team-${teamToDelete}`} className="flex-1 px-5 py-3.5 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors border border-white/[0.08]">Cancel</button>
-                            <button onClick={confirmDeleteTeam} disabled={processingId === `delete-team-${teamToDelete}`} className="flex-1 px-5 py-3.5 bg-[#B03052] text-white font-bold rounded-xl hover:bg-[#932643] transition-colors flex justify-center items-center gap-2">
-                                {processingId === `delete-team-${teamToDelete}` ? <Loader2 size={18} className="animate-spin" /> : 'Yes, Delete'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmModal
+                isOpen={!!teamToDelete}
+                onClose={() => setTeamToDelete(null)}
+                onConfirm={confirmDeleteTeam}
+                title="Delete Team?"
+                description={
+                    <>
+                        Are you sure you want to delete{' '}
+                        <span className="font-bold text-slate-100">{teamToDelete?.name}</span>?
+                        This action cannot be undone and will remove all members from it.
+                    </>
+                }
+                confirmText="Yes, Delete"
+                variant="danger"
+                icon={<Trash2 size={24} strokeWidth={1.75} />}
+                isLoading={processingId === `delete-team-${teamToDelete?.id}`}
+            />
         </div>
     );
 }

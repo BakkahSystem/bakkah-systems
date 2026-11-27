@@ -9,6 +9,7 @@ import KanbanView from '@/components/pmp/project/KanbanView';
 import MetricsView from '@/components/pmp/project/MetricsView';
 import GanttView from '@/components/pmp/project/GanttView';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
+import DatePicker from '@/components/ui/DatePicker';
 
 export default function ProjectPage() {
     const p = useProjectPage();
@@ -21,6 +22,13 @@ export default function ProjectPage() {
         { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
         { id: 'ai', label: 'AI Health', icon: <Sparkles size={16} strokeWidth={2.5} />, isAi: true },
     ];
+
+    const startDateValue = p.project?.start_date
+        ? new Date(p.project.start_date).toISOString().split('T')[0]
+        : '';
+    const dueDateValue = p.project?.due_date
+        ? new Date(p.project.due_date).toISOString().split('T')[0]
+        : '';
 
     const renderActiveView = () => {
         switch (p.activeView) {
@@ -93,8 +101,10 @@ export default function ProjectPage() {
     return (
         <div className="space-y-6">
             {/* Project Hero Header */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#131C2E] via-[#111827] to-[#0E1422] p-7 rounded-3xl border border-white/[0.08] shadow-xl animate-fade-in-up">
-                <div className="pointer-events-none absolute -right-16 -top-16 w-64 h-64 bg-[#1E5A7A]/20 blur-[90px] rounded-full" />
+            <div className="relative bg-gradient-to-br from-[#131C2E] via-[#111827] to-[#0E1422] p-7 rounded-3xl border border-white/[0.08] shadow-xl animate-fade-in-up">
+                <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+                    <div className="absolute -right-16 -top-16 w-64 h-64 bg-[#1E5A7A]/20 blur-[90px] rounded-full" />
+                </div>
 
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div className="flex-1 min-w-0">
@@ -109,26 +119,26 @@ export default function ProjectPage() {
                         </p>
 
                         {p.project && (
-                            <div className="inline-flex flex-wrap items-center gap-3 bg-[#0B0F1A]/80 px-4 py-2 rounded-2xl border border-white/[0.08]">
+                            <div className="inline-flex flex-wrap items-center gap-3 bg-[#0B0F1A]/80 px-4 py-2.5 rounded-2xl border border-white/[0.08]">
                                 <span className="flex items-center gap-1.5 text-[11px] font-black text-slate-400 uppercase tracking-wider">
                                     <CalendarRange size={14} className="text-[#38BDF8]" />
                                     Timeline:
                                 </span>
-                                <div className="flex items-center gap-2">
-                                    <input
-                                        type="date"
-                                        value={p.project.start_date ? new Date(p.project.start_date).toISOString().split('T')[0] : ''}
-                                        max={p.project.due_date ? new Date(p.project.due_date).toISOString().split('T')[0] : undefined}
-                                        onChange={(e) => p.handleUpdateProjectDates('start_date', e.target.value)}
-                                        className="bg-[#151E32] border border-white/[0.1] rounded-lg px-2.5 py-1 text-xs font-bold text-[#38BDF8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <DatePicker
+                                        value={startDateValue}
+                                        onChange={(val) => p.handleUpdateProjectDates('start_date', val)}
+                                        maxDate={dueDateValue || undefined}
+                                        placeholder="Start date"
+                                        className="w-36"
                                     />
                                     <span className="text-slate-500 font-bold text-xs">→</span>
-                                    <input
-                                        type="date"
-                                        value={p.project.due_date ? new Date(p.project.due_date).toISOString().split('T')[0] : ''}
-                                        min={p.project.start_date ? new Date(p.project.start_date).toISOString().split('T')[0] : undefined}
-                                        onChange={(e) => p.handleUpdateProjectDates('due_date', e.target.value)}
-                                        className="bg-[#151E32] border border-white/[0.1] rounded-lg px-2.5 py-1 text-xs font-bold text-[#38BDF8] focus:outline-none focus:border-[#38BDF8] cursor-pointer"
+                                    <DatePicker
+                                        value={dueDateValue}
+                                        onChange={(val) => p.handleUpdateProjectDates('due_date', val)}
+                                        minDate={startDateValue || undefined}
+                                        placeholder="Due date"
+                                        className="w-36"
                                     />
                                 </div>
                             </div>
@@ -159,15 +169,14 @@ export default function ProjectPage() {
                         <button
                             key={tab.id}
                             onClick={() => p.handleViewChange(tab.id)}
-                            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-all border-b-2 whitespace-nowrap rounded-t-xl ${
-                                isActive
+                            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-all border-b-2 whitespace-nowrap rounded-t-xl ${isActive
                                     ? tab.isAi
                                         ? 'border-[#F43F5E] text-[#F43F5E] bg-[#B03052]/10'
                                         : 'border-[#38BDF8] text-[#38BDF8] bg-[#1E5A7A]/15'
                                     : tab.isAi
                                         ? 'border-transparent text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/10'
                                         : 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
-                            }`}
+                                }`}
                         >
                             {tab.icon}
                             {tab.label}
@@ -203,7 +212,7 @@ export default function ProjectPage() {
                         <p className="text-sm text-slate-400 font-medium mb-8 leading-relaxed">
                             Cannot start or complete this task. It is currently blocked by:
                             <span className="font-black text-[#38BDF8] mt-3 block p-2.5 bg-[#1E5A7A]/20 rounded-xl border border-[#38BDF8]/25">
-                                "{p.blockedWarning.taskName}"
+                                &quot;{p.blockedWarning.taskName}&quot;
                             </span>
                         </p>
                         <button

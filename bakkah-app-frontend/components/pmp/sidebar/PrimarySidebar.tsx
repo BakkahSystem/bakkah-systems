@@ -14,9 +14,15 @@ interface Props {
     isSidebarOpen: boolean;
     setIsSidebarOpen: (val: boolean) => void;
     pathname: string;
+    onInvitationResponded?: () => void;
 }
 
-export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathname }: Props) {
+export default function PrimarySidebar({
+    isSidebarOpen,
+    setIsSidebarOpen,
+    pathname,
+    onInvitationResponded,
+}: Props) {
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const router = useRouter();
@@ -48,7 +54,13 @@ export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathna
                     className="mb-7 p-2 rounded-2xl bg-gradient-to-br from-white/[0.06] to-white/[0.01] border border-white/[0.08] hover:border-[#38BDF8]/40 transition-all hover:scale-105 shadow-lg"
                     title="Company Home"
                 >
-                    <Image src="/logo.png" alt="Bakkah" width={30} height={30} className="object-contain" />
+                    <Image
+                        src="/logo.png"
+                        alt="Bakkah"
+                        width={30}
+                        height={30}
+                        className="w-auto h-auto object-contain"
+                    />
                 </Link>
 
                 {/* Main Navigation */}
@@ -73,7 +85,11 @@ export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathna
                         </span>
                     </Link>
 
-                    <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className={navItemClass(isSidebarOpen)}>
+                    <button
+                        type="button"
+                        onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                        className={`${navItemClass(isSidebarOpen)} cursor-pointer`}
+                    >
                         {isSidebarOpen && (
                             <span className="absolute -left-[13px] top-1/2 -translate-y-1/2 w-1 h-6 bg-[#38BDF8] rounded-r-full shadow-[0_0_10px_#38BDF8]" />
                         )}
@@ -85,12 +101,13 @@ export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathna
 
                     <div className="w-8 h-px bg-white/[0.07] my-1" />
 
-                    <NotificationsPopover />
+                    <NotificationsPopover onInvitationResponded={onInvitationResponded} />
                 </nav>
 
                 {/* Bottom Actions */}
                 <div className="mt-auto flex flex-col gap-3 w-full items-center pb-2">
                     <button
+                        type="button"
                         onClick={() => setIsLogoutModalOpen(true)}
                         className="relative group p-3 rounded-2xl transition-all duration-200 flex items-center justify-center text-slate-400 hover:bg-[#B03052]/20 hover:text-[#F43F5E] cursor-pointer"
                     >

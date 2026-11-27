@@ -5,6 +5,7 @@ import { Link, ChevronDown, Flag, Calendar, AlertTriangle, Info } from 'lucide-r
 import { getStatusUI, getPriorityUI } from './TableView';
 import AssigneeSelect from './AssigneeSelect';
 import { Task } from '@/types/pmp.types';
+import DatePicker from '@/components/ui/DatePicker';
 
 interface Props {
     task: Task;
@@ -20,13 +21,15 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
     const [isPriorityOpen, setIsPriorityOpen] = useState(false);
     const [isDependencyOpen, setIsDependencyOpen] = useState(false);
 
-    const formatHTMLDate = (dateString?: string) => {
+    const formatHTMLDate = (dateString?: string | null) => {
         if (!dateString) return undefined;
         return new Date(dateString).toISOString().split('T')[0];
     };
 
     const minDate = formatHTMLDate(projectStartDate);
     const maxDate = formatHTMLDate(projectDueDate);
+    const startDateValue = formatHTMLDate(task.start_date) || '';
+    const dueDateValue = formatHTMLDate(task.due_date) || '';
 
     return (
         <div className="bg-[#131C2E]/70 p-5 rounded-2xl border border-white/[0.08] space-y-4">
@@ -108,24 +111,25 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
                             >
                                 None (Can start anytime)
                             </div>
-                            {allTasks.filter(t => t.id !== task.id && t.depends_on_task_id !== task.id).map(t => (
-                                <div
-                                    key={t.id}
-                                    onClick={() => { onUpdate(task.id, 'depends_on_task_id', t.id); setIsDependencyOpen(false); }}
-                                    className={`px-4 py-2.5 cursor-pointer hover:bg-white/[0.06] transition-colors flex items-center justify-between text-xs font-bold ${task.depends_on_task_id === t.id ? 'text-[#38BDF8] bg-[#1E5A7A]/20' : 'text-slate-200'}`}
-                                >
-                                    <span className="truncate pr-3">{t.title}</span>
-                                    <span className={`text-[10px] px-2 py-0.5 rounded-md border whitespace-nowrap uppercase tracking-wider ${
-                                        t.status === 'Done'
+                            {allTasks
+                                .filter(t => !t.parent_task_id && t.id !== task.id && t.depends_on_task_id !== task.id)
+                                .map(t => (
+                                    <div
+                                        key={t.id}
+                                        onClick={() => { onUpdate(task.id, 'depends_on_task_id', t.id); setIsDependencyOpen(false); }}
+                                        className={`px-4 py-2.5 cursor-pointer hover:bg-white/[0.06] transition-colors flex items-center justify-between text-xs font-bold ${task.depends_on_task_id === t.id ? 'text-[#38BDF8] bg-[#1E5A7A]/20' : 'text-slate-200'}`}
+                                    >
+                                        <span className="truncate pr-3">{t.title}</span>
+                                        <span className={`text-[10px] px-2 py-0.5 rounded-md border whitespace-nowrap uppercase tracking-wider ${t.status === 'Done'
                                             ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
                                             : t.status === 'In Progress'
                                                 ? 'bg-[#1E5A7A]/30 text-[#38BDF8] border-[#38BDF8]/30'
                                                 : 'bg-white/[0.05] text-slate-400 border-white/[0.1]'
-                                    }`}>
-                                        {t.status}
-                                    </span>
-                                </div>
-                            ))}
+                                            }`}>
+                                            {t.status}
+                                        </span>
+                                    </div>
+                                ))}
                         </div>
                     </>
                 )}
@@ -142,11 +146,10 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
             {/* Milestone Toggle */}
             <div className="flex items-center justify-between p-3.5 bg-[#0B0F1A] border border-white/[0.08] rounded-xl">
                 <div className="flex items-center gap-3">
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
-                        task.is_milestone
-                            ? 'bg-[#B03052] text-white shadow-[0_0_12px_rgba(176,48,82,0.5)]'
-                            : 'bg-white/[0.04] text-slate-500 border border-white/[0.08]'
-                    }`}>
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${task.is_milestone
+                        ? 'bg-[#B03052] text-white shadow-[0_0_12px_rgba(176,48,82,0.5)]'
+                        : 'bg-white/[0.04] text-slate-500 border border-white/[0.08]'
+                        }`}>
                         <Flag size={16} className={task.is_milestone ? 'fill-current' : ''} />
                     </div>
                     <div>
@@ -155,8 +158,9 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
                     </div>
                 </div>
                 <button
+                    type="button"
                     onClick={() => onUpdate(task.id, 'is_milestone', !task.is_milestone)}
-                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${task.is_milestone ? 'bg-[#B03052]' : 'bg-slate-700'}`}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none cursor-pointer ${task.is_milestone ? 'bg-[#B03052]' : 'bg-slate-700'}`}
                 >
                     <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${task.is_milestone ? 'translate-x-6' : 'translate-x-1'}`} />
                 </button>
@@ -188,48 +192,45 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
                 )}
 
                 {task.is_milestone ? (
-                    <div className="flex items-center justify-between p-3 bg-[#B03052]/15 border border-[#B03052]/30 rounded-xl">
-                        <label className="flex items-center gap-2 text-[11px] font-extrabold text-[#F43F5E] uppercase tracking-wider">
+                    <div className="flex items-center justify-between gap-3 p-3 bg-[#B03052]/15 border border-[#B03052]/30 rounded-xl">
+                        <label className="flex items-center gap-2 text-[11px] font-extrabold text-[#F43F5E] uppercase tracking-wider shrink-0">
                             <Calendar size={15} /> Milestone Date
                         </label>
-                        <input
-                            type="date"
-                            value={task.due_date ? formatHTMLDate(task.due_date) : ''}
-                            min={minDate}
-                            max={maxDate}
-                            onChange={(e) => {
-                                onUpdate(task.id, 'due_date', e.target.value);
-                                onUpdate(task.id, 'start_date', e.target.value);
-                            }}
-                            className="w-36 px-2.5 py-1.5 bg-[#0B0F1A] border border-[#B03052]/40 rounded-lg text-xs font-bold text-slate-100 focus:outline-none focus:border-[#F43F5E]"
+                        <DatePicker
+                            value={dueDateValue}
+                            onChange={(val) => onUpdate(task.id, 'due_date', val || null)}
+                            minDate={minDate}
+                            maxDate={maxDate}
+                            placeholder="Select milestone date"
+                            className="w-44"
                         />
                     </div>
                 ) : (
                     <>
-                        <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                        <div className="flex items-center justify-between gap-3">
+                            <label className="flex items-center gap-2 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider shrink-0">
                                 <Calendar size={15} className="text-[#38BDF8]" /> Start
                             </label>
-                            <input
-                                type="date"
-                                value={task.start_date ? formatHTMLDate(task.start_date) : ''}
-                                min={minDate}
-                                max={task.due_date ? formatHTMLDate(task.due_date) : maxDate}
-                                onChange={(e) => onUpdate(task.id, 'start_date', e.target.value)}
-                                className="w-36 px-2.5 py-1.5 bg-[#0B0F1A] border border-white/[0.1] rounded-lg text-xs font-bold text-slate-100 focus:outline-none focus:border-[#38BDF8]"
+                            <DatePicker
+                                value={startDateValue}
+                                onChange={(val) => onUpdate(task.id, 'start_date', val || null)}
+                                minDate={minDate}
+                                maxDate={dueDateValue || maxDate}
+                                placeholder="Select start date"
+                                className="w-44"
                             />
                         </div>
-                        <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
+                        <div className="flex items-center justify-between gap-3">
+                            <label className="flex items-center gap-2 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider shrink-0">
                                 <Calendar size={15} className="text-[#38BDF8]" /> Due
                             </label>
-                            <input
-                                type="date"
-                                value={task.due_date ? formatHTMLDate(task.due_date) : ''}
-                                min={task.start_date ? formatHTMLDate(task.start_date) : minDate}
-                                max={maxDate}
-                                onChange={(e) => onUpdate(task.id, 'due_date', e.target.value)}
-                                className="w-36 px-2.5 py-1.5 bg-[#0B0F1A] border border-white/[0.1] rounded-lg text-xs font-bold text-slate-100 focus:outline-none focus:border-[#38BDF8]"
+                            <DatePicker
+                                value={dueDateValue}
+                                onChange={(val) => onUpdate(task.id, 'due_date', val || null)}
+                                minDate={startDateValue || minDate}
+                                maxDate={maxDate}
+                                placeholder="Select due date"
+                                className="w-44"
                             />
                         </div>
                     </>

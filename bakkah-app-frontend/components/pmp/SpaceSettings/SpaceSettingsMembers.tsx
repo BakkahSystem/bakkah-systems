@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Users, Loader2, ChevronDown, UserMinus } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { SpaceMember } from '@/types/pmp.types';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 interface Props {
     spaceId: string;
@@ -15,7 +16,7 @@ interface Props {
 export default function SpaceSettingsMembers({ spaceId, members, setMembers, setMessage }: Props) {
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
-    const [memberToRemove, setMemberToRemove] = useState<string | null>(null);
+    const [memberToRemove, setMemberToRemove] = useState<SpaceMember | null>(null);
 
     const handleUpdateRole = async (userId: string, newRole: string) => {
         setProcessingId(userId);
@@ -34,11 +35,12 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
 
     const confirmRemoveMember = async () => {
         if (!memberToRemove) return;
-        setProcessingId(memberToRemove);
+        const userId = memberToRemove.user_id;
+        setProcessingId(userId);
         setMessage({ type: '', text: '' });
         try {
-            await PmpService.removeMember(spaceId, memberToRemove);
-            setMembers(prev => prev.filter(m => m.user_id !== memberToRemove));
+            await PmpService.removeMember(spaceId, userId);
+            setMembers(prev => prev.filter(m => m.user_id !== userId));
             setMessage({ type: 'success', text: 'Member removed from workspace.' });
         } catch (error: any) {
             setMessage({ type: 'error', text: error.message || "Failed to remove member." });
@@ -105,7 +107,7 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
                                                 </div>
                                             )}
                                             {!isOwner && (
-                                                <button onClick={() => setMemberToRemove(member.user_id)} className="p-1.5 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors ml-1" title="Remove Member">
+                                                <button onClick={() => setMemberToRemove(member)} className="p-1.5 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-colors ml-1 cursor-pointer" title="Remove Member">
                                                     <UserMinus size={16} />
                                                 </button>
                                             )}
@@ -118,22 +120,23 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
                 </div>
             )}
 
-            {memberToRemove && (
-                <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => setMemberToRemove(null)} />
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center animate-fade-in-up z-10">
-                        <div className="w-16 h-16 bg-[#B03052]/15 text-[#F43F5E] rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[#B03052]/30"><UserMinus size={30} strokeWidth={2.5} /></div>
-                        <h3 className="text-2xl font-black text-slate-100 mb-2">Remove Member?</h3>
-                        <p className="text-sm text-slate-400 font-medium mb-8 leading-relaxed">Are you sure you want to remove this member from the workspace? They will lose access to all projects.</p>
-                        <div className="flex gap-3">
-                            <button onClick={() => setMemberToRemove(null)} disabled={processingId === memberToRemove} className="flex-1 px-5 py-3.5 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors border border-white/[0.08]">Cancel</button>
-                            <button onClick={confirmRemoveMember} disabled={processingId === memberToRemove} className="flex-1 px-5 py-3.5 bg-[#B03052] text-white font-bold rounded-xl hover:bg-[#932643] transition-colors flex justify-center items-center gap-2">
-                                {processingId === memberToRemove ? <Loader2 size={18} className="animate-spin" /> : 'Yes, Remove'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmModal
+                isOpen={!!memberToRemove}
+                onClose={() => setMemberToRemove(null)}
+                onConfirm={confirmRemoveMember}
+                title="Remove Member?"
+                description={
+                    <>
+                        Are you sure you want to remove{' '}
+                        <span className="font-bold text-slate-100">{memberToRemove?.name || memberToRemove?.email}</span>{' '}
+                        from the workspace? They will lose access to all projects.
+                    </>
+                }
+                confirmText="Yes, Remove"
+                variant="danger"
+                icon={<UserMinus size={24} strokeWidth={1.75} />}
+                isLoading={processingId === memberToRemove?.user_id}
+            />
         </div>
     );
 }
