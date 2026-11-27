@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import InputField from '@/components/ui/InputField';
 import { SignInFormData } from '@/types/auth.types';
 
@@ -37,12 +38,12 @@ export default function SignInForm({ onSubmit, onGoogleSubmit, onForgotPassword,
 
     return (
         <div className="space-y-6 animate-fade-in-up">
-            {/* زرار تسجيل الدخول بجوجل */}
+            {/* Google Sign In */}
             <button
                 type="button"
                 onClick={onGoogleSubmit}
                 disabled={isLoading}
-                className="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-50 text-gray-700 font-bold py-3.5 px-4 rounded-xl border border-gray-200 shadow-sm transition-all duration-300 transform hover:-translate-y-0.5 cursor-pointer disabled:opacity-50"
+                className="w-full flex items-center justify-center gap-3 bg-white/[0.04] hover:bg-white/[0.09] text-slate-100 font-bold text-sm py-3.5 px-4 rounded-xl border border-white/[0.1] transition-all cursor-pointer disabled:opacity-50"
             >
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                     <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -53,52 +54,58 @@ export default function SignInForm({ onSubmit, onGoogleSubmit, onForgotPassword,
                 Continue with Google
             </button>
 
-            {/* فاصل OR */}
+            {/* Divider */}
             <div className="relative flex items-center justify-center my-4">
-                <div className="border-t border-gray-200 w-full"></div>
-                <span className="bg-white px-3 text-xs text-gray-400 font-bold uppercase tracking-wider absolute">OR</span>
+                <div className="border-t border-white/[0.08] w-full" />
+                <span className="bg-[#111827] px-3 text-[11px] text-slate-500 font-bold uppercase tracking-widest absolute">
+                    OR
+                </span>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                <InputField 
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                <InputField
                     name="email"
-                    type="email" 
-                    placeholder="Email Address" 
-                    value={formData.email} 
-                    onChange={handleChange} 
-                    error={errors.email} 
+                    type="email"
+                    placeholder="Email Address"
+                    value={formData.email}
+                    onChange={handleChange}
+                    error={errors.email}
                 />
-                <InputField 
+                <InputField
                     name="password"
-                    type="password" 
-                    placeholder="Password" 
-                    value={formData.password} 
-                    onChange={handleChange} 
-                    error={errors.password} 
+                    type="password"
+                    placeholder="Password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    error={errors.password}
                 />
 
-                <div className="flex justify-start">
-                    <button 
-                        type="button" 
+                <div className="flex justify-end">
+                    <button
+                        type="button"
                         onClick={onForgotPassword}
-                        className="text-sm font-bold text-[#1E5A7A] hover:text-[#B03052] transition-colors cursor-pointer"
+                        className="text-xs font-bold text-[#38BDF8] hover:text-[#F43F5E] transition-colors cursor-pointer"
                     >
                         Forgot Password?
                     </button>
                 </div>
 
-                <button 
-                    type="submit" 
-                    disabled={isLoading} 
-                    className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2A6B8F] hover:from-[#2A6B8F] hover:to-[#1E5A7A] text-white font-bold py-4 rounded-xl shadow-[0_10px_20px_rgba(30,90,122,0.2)] hover:shadow-[0_15px_25px_rgba(30,90,122,0.3)] transition-all duration-300 disabled:opacity-70 transform hover:-translate-y-0.5 cursor-pointer"
+                <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2B7A9F] hover:brightness-110 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-[#1E5A7A]/25 transition-all disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
                 >
+                    {isLoading && <Loader2 size={18} className="animate-spin" />}
                     {isLoading ? 'Signing in...' : 'Sign In'}
                 </button>
             </form>
 
-            <p className="text-center text-sm text-[#94A3B8] font-medium mt-4">
-                Don't have an account?{' '}
-                <Link href="/signup" className="text-[#B03052] hover:text-[#1E5A7A] font-bold underline decoration-2 underline-offset-4 transition-colors">
+            <p className="text-center text-sm text-slate-400 font-medium pt-2">
+                Don&apos;t have an account?{' '}
+                <Link
+                    href="/signup"
+                    className="text-[#F43F5E] hover:text-[#38BDF8] font-bold underline decoration-2 underline-offset-4 transition-colors"
+                >
                     Create one now
                 </Link>
             </p>

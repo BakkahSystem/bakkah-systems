@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import InputField from '@/components/ui/InputField';
 
 interface Props {
@@ -15,17 +16,11 @@ export default function ResetPasswordForm({ onSubmit, isLoading }: Props) {
 
     const validateForm = () => {
         const newErrors: Record<string, string> = {};
-        if (!password) {
-            newErrors.password = 'Password is required';
-        } else if (password.length < 8) {
-            newErrors.password = 'Password must be at least 8 characters';
-        } else if (!/[A-Z]/.test(password)) {
-            newErrors.password = 'Must contain at least 1 uppercase letter';
-        }
+        if (!password) newErrors.password = 'Password is required';
+        else if (password.length < 8) newErrors.password = 'Password must be at least 8 characters';
+        else if (!/[A-Z]/.test(password)) newErrors.password = 'Must contain at least 1 uppercase letter';
 
-        if (password !== confirmPassword) {
-            newErrors.confirmPassword = 'Passwords do not match';
-        }
+        if (password !== confirmPassword) newErrors.confirmPassword = 'Passwords do not match';
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -33,14 +28,12 @@ export default function ResetPasswordForm({ onSubmit, isLoading }: Props) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (validateForm()) {
-            onSubmit(password);
-        }
+        if (validateForm()) onSubmit(password);
     };
 
     return (
-        <form onSubmit={handleSubmit} noValidate className="space-y-6 animate-fade-in-up">
-            <div className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5 animate-fade-in-up">
+            <div className="space-y-4">
                 <InputField
                     name="password"
                     type="password"
@@ -48,7 +41,7 @@ export default function ResetPasswordForm({ onSubmit, isLoading }: Props) {
                     value={password}
                     onChange={(e) => {
                         setPassword(e.target.value);
-                        if (errors.password) setErrors({ ...errors, password: '' });
+                        if (errors.password) setErrors((prev) => ({ ...prev, password: '' }));
                     }}
                     error={errors.password}
                 />
@@ -59,7 +52,7 @@ export default function ResetPasswordForm({ onSubmit, isLoading }: Props) {
                     value={confirmPassword}
                     onChange={(e) => {
                         setConfirmPassword(e.target.value);
-                        if (errors.confirmPassword) setErrors({ ...errors, confirmPassword: '' });
+                        if (errors.confirmPassword) setErrors((prev) => ({ ...prev, confirmPassword: '' }));
                     }}
                     error={errors.confirmPassword}
                 />
@@ -68,8 +61,9 @@ export default function ResetPasswordForm({ onSubmit, isLoading }: Props) {
             <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2A6B8F] hover:from-[#2A6B8F] hover:to-[#1E5A7A] text-white font-bold py-4 rounded-xl shadow-[0_10px_20px_rgba(30,90,122,0.2)] hover:shadow-[0_15px_25px_rgba(30,90,122,0.3)] transition-all duration-300 disabled:opacity-70 transform hover:-translate-y-0.5 cursor-pointer"
+                className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2B7A9F] hover:brightness-110 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-[#1E5A7A]/25 transition-all disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
+                {isLoading && <Loader2 size={18} className="animate-spin" />}
                 {isLoading ? 'Updating Password...' : 'Reset Password'}
             </button>
         </form>

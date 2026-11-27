@@ -6,7 +6,7 @@ from app.api.dependencies import require_admin_role
 # وضعنا admin/contacts كـ prefix عشان المسار يكون نظيف
 router = APIRouter(prefix="/admin/contacts", tags=["Admin Contacts"])
 
-@router.get("", response_model=list[ContactResponse])
+@router.get("/", response_model=list[ContactResponse])
 async def get_contacts(admin_user = Depends(require_admin_role)):
     """جلب جميع بيانات التواصل (مخصصة للوحة تحكم الأدمن)"""
     return AdminContactService.get_all_contacts()

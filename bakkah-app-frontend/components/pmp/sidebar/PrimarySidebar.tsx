@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { pmpCache } from '@/lib/pmpCache';
 import { LayoutDashboard, FolderKanban, CheckSquare, LogOut } from 'lucide-react';
 import NotificationsPopover from '@/components/pmp/sidebar/NotificationsPopover';
+import ConfirmModal from '@/components/ui/ConfirmModal';
 
 interface Props {
     isSidebarOpen: boolean;
@@ -17,12 +18,18 @@ interface Props {
 
 export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathname }: Props) {
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+    const [isLoggingOut, setIsLoggingOut] = useState(false);
     const router = useRouter();
 
     const handleConfirmLogout = async () => {
-        pmpCache.clear();
-        await supabase.auth.signOut();
-        router.push('/signin');
+        setIsLoggingOut(true);
+        try {
+            pmpCache.clear();
+            await supabase.auth.signOut();
+            router.push('/signin');
+        } finally {
+            setIsLoggingOut(false);
+        }
     };
 
     const navItemClass = (active: boolean) =>
@@ -85,7 +92,7 @@ export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathna
                 <div className="mt-auto flex flex-col gap-3 w-full items-center pb-2">
                     <button
                         onClick={() => setIsLogoutModalOpen(true)}
-                        className="relative group p-3 rounded-2xl transition-all duration-200 flex items-center justify-center text-slate-400 hover:bg-[#B03052]/20 hover:text-[#F43F5E]"
+                        className="relative group p-3 rounded-2xl transition-all duration-200 flex items-center justify-center text-slate-400 hover:bg-[#B03052]/20 hover:text-[#F43F5E] cursor-pointer"
                     >
                         <LogOut size={20} strokeWidth={1.75} className="group-hover:scale-110 transition-transform" />
                         <span className="pointer-events-none absolute left-16 px-2.5 py-1 rounded-lg bg-[#151F33] border border-white/10 text-xs font-bold text-rose-300 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap shadow-xl z-50">
@@ -102,35 +109,17 @@ export default function PrimarySidebar({ isSidebarOpen, setIsSidebarOpen, pathna
                 </div>
             </aside>
 
-            {isLogoutModalOpen && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-                    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity" onClick={() => setIsLogoutModalOpen(false)} />
-
-                    <div className="relative bg-[#131C2E] border border-white/[0.1] rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center animate-fade-in-up z-10">
-                        <div className="w-16 h-16 bg-[#B03052]/15 text-[#F43F5E] rounded-2xl flex items-center justify-center mx-auto mb-5 border border-[#B03052]/30">
-                            <LogOut size={30} strokeWidth={1.75} className="ml-1" />
-                        </div>
-                        <h3 className="text-2xl font-black text-slate-100 mb-2">Log Out?</h3>
-                        <p className="text-sm text-slate-400 font-medium mb-8 leading-relaxed">
-                            Are you sure you want to log out of your account?
-                        </p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setIsLogoutModalOpen(false)}
-                                className="flex-1 px-5 py-3.5 bg-white/[0.05] text-slate-300 font-bold rounded-xl hover:bg-white/[0.1] transition-colors border border-white/[0.08]"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={handleConfirmLogout}
-                                className="flex-1 px-5 py-3.5 bg-[#B03052] text-white font-bold rounded-xl hover:bg-[#932643] transition-colors shadow-lg shadow-[#B03052]/20"
-                            >
-                                Yes, Log Out
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmModal
+                isOpen={isLogoutModalOpen}
+                onClose={() => setIsLogoutModalOpen(false)}
+                onConfirm={handleConfirmLogout}
+                title="Log Out?"
+                description="Are you sure you want to log out of your account?"
+                confirmText="Yes, Log Out"
+                variant="danger"
+                icon={<LogOut size={24} strokeWidth={1.75} />}
+                isLoading={isLoggingOut}
+            />
         </>
     );
 }

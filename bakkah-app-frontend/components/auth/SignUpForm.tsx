@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { Loader2 } from 'lucide-react';
 import { SignUpFormData } from '@/types/auth.types';
 import InputField from '@/components/ui/InputField';
 
@@ -12,14 +13,19 @@ interface Props {
 
 export default function SignUpForm({ onSubmit, isLoading }: Props) {
     const [formData, setFormData] = useState({
-        username: '', email: '', phone: '', password: '', confirmPassword: '', role: 'user' as const,
+        username: '',
+        email: '',
+        phone: '',
+        password: '',
+        confirmPassword: '',
+        role: 'user' as const,
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
-        setFormData({ ...formData, [name]: value });
-        if (errors[name]) setErrors({ ...errors, [name]: '' });
+        setFormData((prev) => ({ ...prev, [name]: value }));
+        if (errors[name]) setErrors((prev) => ({ ...prev, [name]: '' }));
     };
 
     const validateForm = () => {
@@ -41,15 +47,18 @@ export default function SignUpForm({ onSubmit, isLoading }: Props) {
         e.preventDefault();
         if (validateForm()) {
             onSubmit({
-                username: formData.username, email: formData.email, 
-                phone: formData.phone, password: formData.password, role: formData.role,
+                username: formData.username,
+                email: formData.email,
+                phone: formData.phone,
+                password: formData.password,
+                role: formData.role,
             });
         }
     };
 
     return (
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
-            <div className="space-y-5">
+        <form onSubmit={handleSubmit} noValidate className="space-y-5 animate-fade-in-up">
+            <div className="space-y-4">
                 <InputField name="username" type="text" placeholder="User Name" value={formData.username} onChange={handleChange} error={errors.username} />
                 <InputField name="email" type="email" placeholder="Email Address" value={formData.email} onChange={handleChange} error={errors.email} />
                 <InputField name="phone" type="tel" placeholder="Phone Number" value={formData.phone} onChange={handleChange} error={errors.phone} />
@@ -57,13 +66,21 @@ export default function SignUpForm({ onSubmit, isLoading }: Props) {
                 <InputField name="confirmPassword" type="password" placeholder="Confirm Password" value={formData.confirmPassword} onChange={handleChange} error={errors.confirmPassword} />
             </div>
 
-            <button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2A6B8F] hover:from-[#2A6B8F] hover:to-[#1E5A7A] text-white font-bold py-4 rounded-xl shadow-[0_10px_20px_rgba(30,90,122,0.2)] hover:shadow-[0_15px_25px_rgba(30,90,122,0.3)] transition-all duration-300 disabled:opacity-70 transform hover:-translate-y-0.5">
+            <button
+                type="submit"
+                disabled={isLoading}
+                className="w-full bg-gradient-to-r from-[#1E5A7A] to-[#2B7A9F] hover:brightness-110 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-[#1E5A7A]/25 transition-all disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+            >
+                {isLoading && <Loader2 size={18} className="animate-spin" />}
                 {isLoading ? 'Processing...' : 'Create Account'}
             </button>
 
-            <p className="text-center text-sm text-[#94A3B8] font-medium mt-4">
+            <p className="text-center text-sm text-slate-400 font-medium pt-1">
                 Already have an account?{' '}
-                <Link href="/signin" className="text-[#B03052] hover:text-[#1E5A7A] font-bold underline decoration-2 underline-offset-4 transition-colors">
+                <Link
+                    href="/signin"
+                    className="text-[#F43F5E] hover:text-[#38BDF8] font-bold underline decoration-2 underline-offset-4 transition-colors"
+                >
                     Sign In here
                 </Link>
             </p>
