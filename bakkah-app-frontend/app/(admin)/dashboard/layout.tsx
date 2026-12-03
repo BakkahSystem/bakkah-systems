@@ -50,7 +50,6 @@ export default function AdminDashboardLayout({ children }: { children: React.Rea
         { name: 'Users Management', href: '/dashboard/users', icon: <Users size={18} strokeWidth={1.75} /> },
         { name: 'Fullstack Contacts', href: '/dashboard/contacts/fullstack', icon: <Code2 size={18} strokeWidth={1.75} /> },
         { name: 'AI Contacts', href: '/dashboard/contacts/ai', icon: <Cpu size={18} strokeWidth={1.75} /> },
-        { name: 'Furniture Portfolio', href: '/dashboard/furniture', icon: <ImageIcon size={18} strokeWidth={1.75} /> },
     ];
 
     return (

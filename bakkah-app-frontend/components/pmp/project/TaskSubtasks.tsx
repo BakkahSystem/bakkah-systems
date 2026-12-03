@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckSquare, Plus, Loader2, Circle, CheckCircle2, Trash2 } from 'lucide-react';
+import { CheckSquare, Plus, Loader2, Circle, CheckCircle2, Trash2, SlidersHorizontal, Flag } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { Task } from '@/types/pmp.types';
 
@@ -10,9 +10,10 @@ interface Props {
     subtasks: Task[];
     onSubtaskCreated: () => void;
     onUpdateSubtask: (subtaskId: string, status: string) => void;
+    onSelectSubtask?: (subtask: Task) => void;
 }
 
-export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdateSubtask }: Props) {
+export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdateSubtask, onSelectSubtask }: Props) {
     const [title, setTitle] = useState('');
     const [isCreating, setIsCreating] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -87,11 +88,14 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                         <div key={sub.id} className="flex items-center justify-between p-2.5 bg-[#131C2E]/70 hover:bg-[#131C2E] rounded-xl border border-white/[0.07] transition-colors group">
                             <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                 <button
+                                    type="button"
                                     onClick={() => onUpdateSubtask(sub.id, isDone ? 'To Do' : 'Done')}
-                                    className="text-slate-500 hover:text-[#38BDF8] transition-colors shrink-0"
+                                    className="text-slate-500 hover:text-[#38BDF8] transition-colors shrink-0 cursor-pointer"
                                 >
                                     {isDone ? <CheckCircle2 size={16} className="text-emerald-400" /> : <Circle size={16} />}
                                 </button>
+
+                                {sub.is_milestone && <Flag size={13} className="text-[#F43F5E] shrink-0" />}
 
                                 <input
                                     type="text"
@@ -110,14 +114,28 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                                 />
                             </div>
 
-                            <button
-                                onClick={() => handleDeleteSubtask(sub.id)}
-                                disabled={deletingId === sub.id}
-                                className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all shrink-0 ml-2"
-                                title="Delete subtask"
-                            >
-                                {deletingId === sub.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0 ml-2">
+                                {onSelectSubtask && (
+                                    <button
+                                        type="button"
+                                        onClick={() => onSelectSubtask(sub)}
+                                        className="p-1.5 text-slate-400 hover:text-[#38BDF8] hover:bg-[#1E5A7A]/20 rounded-lg transition-all cursor-pointer"
+                                        title="Subtask Properties & Details"
+                                    >
+                                        <SlidersHorizontal size={14} />
+                                    </button>
+                                )}
+
+                                <button
+                                    type="button"
+                                    onClick={() => handleDeleteSubtask(sub.id)}
+                                    disabled={deletingId === sub.id}
+                                    className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all cursor-pointer"
+                                    title="Delete subtask"
+                                >
+                                    {deletingId === sub.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                                </button>
+                            </div>
                         </div>
                     );
                 })}
@@ -134,7 +152,7 @@ export default function TaskSubtasks({ task, subtasks, onSubtaskCreated, onUpdat
                 <button
                     type="submit"
                     disabled={!title.trim() || isCreating}
-                    className="p-2.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] disabled:bg-white/[0.06] disabled:text-slate-500 text-white rounded-xl transition-colors"
+                    className="p-2.5 bg-[#1E5A7A] hover:bg-[#2A6B8F] disabled:bg-white/[0.06] disabled:text-slate-500 text-white rounded-xl transition-colors cursor-pointer"
                 >
                     {isCreating ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}
                 </button>

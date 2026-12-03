@@ -7,7 +7,9 @@ import { Task, Project } from '@/types/pmp.types';
 import { supabase } from '@/lib/supabase';
 import { pmpCache } from '@/lib/pmpCache';
 
-export type ProjectViewType = 'table' | 'kanban' | 'gantt' | 'calendar' | 'metrics' | 'ai';
+export type ProjectViewType = 'table' | 'kanban' | 'gantt' | 'calendar' | 'metrics' | 'cost' | 'ai';
+
+const VALID_VIEWS: ProjectViewType[] = ['table', 'kanban', 'gantt', 'calendar', 'metrics', 'cost', 'ai'];
 
 export function useProjectPage() {
     const params = useParams();
@@ -22,7 +24,6 @@ export function useProjectPage() {
     const [activeView, setActiveView] = useState<ProjectViewType>('table');
     const [tasks, setTasks] = useState<Task[]>(cached?.tasks || []);
     const [project, setProject] = useState<Project | null>(cached?.project || null);
-    // لو فيه داتا في الكاش، مفيش Loading Indicator!
     const [isLoadingData, setIsLoadingData] = useState(!cached);
     const [isCreatingTask, setIsCreatingTask] = useState(false);
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -32,13 +33,15 @@ export function useProjectPage() {
     const [users, setUsers] = useState<any[]>(cached?.users || []);
 
     useEffect(() => {
-        if (requestedView && ['table', 'kanban', 'gantt', 'calendar', 'metrics', 'ai'].includes(requestedView)) {
+        if (requestedView && VALID_VIEWS.includes(requestedView)) {
             setActiveView(requestedView);
             localStorage.setItem('pmp_saved_project_view', requestedView);
             router.replace(`/pmp/projects/${projectId}`);
         } else {
             const savedView = localStorage.getItem('pmp_saved_project_view') as ProjectViewType;
-            if (savedView) setActiveView(savedView);
+            if (savedView && VALID_VIEWS.includes(savedView)) {
+                setActiveView(savedView);
+            }
         }
     }, [requestedView, projectId, router]);
 
@@ -52,11 +55,9 @@ export function useProjectPage() {
     const dynamicProjectStatus = mainTasks.length === 0 ? 'To Do' : (projectProgress === 100 ? 'Done' : 'In Progress');
 
     const fetchData = async (isInitialLoad = false) => {
-        // نظهر الـ Loader فقط لو أول مرة ومفيش كاش
         if (isInitialLoad && !pmpCache.has(cacheKey)) setIsLoadingData(true);
 
         try {
-            // تشغيل الـ 4 طلبات بالتوازي بدل ورا بعض (أسرع 3 مرات)
             const [fetchedTasks, allProjects, usersRes, teamsRes] = await Promise.all([
                 PmpService.getTasks(projectId),
                 PmpService.getProjects(),
@@ -112,6 +113,37 @@ export function useProjectPage() {
         }
     }, [tasks, selectedTask]);
 
+    const syncParentDatesFromSubtasks = async (parentId: string, latestTasks: Task[]) => {
+        const parentTask = latestTasks.find(t => t.id === parentId);
+        if (!parentTask || parentTask.parent_task_id) return;
+
+        const children = latestTasks.filter(t => t.parent_task_id === parentId);
+        let minStart: string | null = null;
+        let maxDue: string | null = null;
+
+        children.forEach(sub => {
+            const s = sub.start_date ? String(sub.start_date).split('T')[0] : null;
+            const d = sub.due_date ? String(sub.due_date).split('T')[0] : null;
+            if (s && (!minStart || s < minStart)) minStart = s;
+            if (d && (!maxDue || d > maxDue)) maxDue = d;
+            if (!d && s && (!maxDue || s > maxDue)) maxDue = s;
+        });
+
+        if (minStart && maxDue) {
+            const updates: Record<string, any> = {};
+            const currentStart = parentTask.start_date ? String(parentTask.start_date).split('T')[0] : null;
+            const currentDue = parentTask.due_date ? String(parentTask.due_date).split('T')[0] : null;
+
+            if (currentStart !== minStart) updates.start_date = minStart;
+            if (currentDue !== maxDue) updates.due_date = maxDue;
+
+            if (Object.keys(updates).length > 0) {
+                setTasks(prev => prev.map(t => (t.id === parentId ? { ...t, ...updates } : t)));
+                await PmpService.updateTask(parentId, updates);
+            }
+        }
+    };
+
     const handleCreateTask = async (title: string) => {
         setIsCreatingTask(true);
         try {
@@ -137,7 +169,7 @@ export function useProjectPage() {
     };
 
     const handleUpdateTask = async (taskId: string, field: string, value: any) => {
-        if ((field === 'start_date' || field === 'due_date') && project) {
+        if ((field === 'start_date' || field === 'due_date') && project && value) {
             const selectedDate = new Date(value);
             if (project.start_date && selectedDate < new Date(project.start_date)) {
                 setBlockedWarning({ isOpen: true, taskName: `Dates cannot be before project start date (${project.start_date})` });
@@ -160,12 +192,18 @@ export function useProjectPage() {
             }
         }
 
-        setTasks(prev => prev.map(t => t.id === taskId ? { ...t, [field]: value } : t));
+        const updatedTaskObj = tasks.find(t => t.id === taskId);
+        const nextTasks = tasks.map(t => t.id === taskId ? { ...t, [field]: value } : t);
+
+        setTasks(nextTasks);
         if (selectedTask?.id === taskId) {
             setSelectedTask((prev: any) => ({ ...prev, [field]: value }));
         }
         try {
             await PmpService.updateTask(taskId, { [field]: value });
+            if (updatedTaskObj?.parent_task_id && (field === 'start_date' || field === 'due_date')) {
+                await syncParentDatesFromSubtasks(updatedTaskObj.parent_task_id, nextTasks);
+            }
         } catch (error) {
             fetchData();
         }

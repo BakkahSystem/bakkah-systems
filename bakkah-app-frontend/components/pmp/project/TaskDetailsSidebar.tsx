@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, ArrowLeft } from 'lucide-react';
 import { Task } from '@/types/pmp.types';
 
 import TaskProperties from './TaskProperties';
@@ -26,6 +26,20 @@ interface Props {
 }
 
 export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks, project, projects }: Props) {
+    const [activeTask, setActiveTask] = useState<Task | null>(task);
+
+    useEffect(() => {
+        setActiveTask(task);
+    }, [task]);
+
+    useEffect(() => {
+        if (!activeTask) return;
+        const latest = allTasks.find(t => t.id === activeTask.id);
+        if (latest) {
+            setActiveTask(latest);
+        }
+    }, [allTasks, activeTask?.id]);
+
     useEffect(() => {
         if (!isOpen) return;
         const handleEsc = (e: KeyboardEvent) => {
@@ -35,13 +49,17 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
         return () => window.removeEventListener('keydown', handleEsc);
     }, [isOpen, onClose]);
 
-    if (!isOpen || !task) return null;
+    const currentItem = activeTask || task;
+    if (!isOpen || !currentItem) return null;
 
-    const currentProject = project || (projects ? projects.find(p => p.id === task.project_id) : null);
+    const isSubtask = Boolean(currentItem.parent_task_id);
+    const parentTask = isSubtask ? allTasks.find(t => t.id === currentItem.parent_task_id) : null;
+
+    const currentProject = project || (projects ? projects.find(p => p.id === currentItem.project_id) : null);
     const projectStartDate = currentProject?.start_date;
     const projectDueDate = currentProject?.due_date;
 
-    const subtasks = allTasks.filter(t => t.parent_task_id === task.id);
+    const subtasks = allTasks.filter(t => t.parent_task_id === currentItem.id);
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end">
@@ -50,13 +68,26 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
             <div className="relative w-full max-w-md bg-[#0E1422] h-full shadow-2xl shadow-black/80 flex flex-col z-10 animate-slide-in-right border-l border-white/[0.08]">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.08] bg-[#131C2E]">
-                    <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
-                        <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest">Task Details</h2>
+                    <div className="flex items-center gap-2 min-w-0">
+                        {isSubtask && parentTask && (
+                            <button
+                                type="button"
+                                onClick={() => setActiveTask(parentTask)}
+                                className="p-1.5 text-slate-400 hover:text-[#38BDF8] hover:bg-white/[0.06] rounded-lg transition-colors shrink-0 cursor-pointer"
+                                title={`Back to ${parentTask.title}`}
+                            >
+                                <ArrowLeft size={15} />
+                            </button>
+                        )}
+                        <span className="w-2 h-2 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8] shrink-0" />
+                        <h2 className="text-xs font-black text-slate-200 uppercase tracking-widest truncate">
+                            {isSubtask ? 'Subtask Details' : 'Task / Phase Details'}
+                        </h2>
                     </div>
                     <button
+                        type="button"
                         onClick={onClose}
-                        className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-xl transition-colors"
+                        className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-xl transition-colors cursor-pointer"
                     >
                         <X size={18} strokeWidth={2.5} />
                     </button>
@@ -64,15 +95,22 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto p-6 space-y-8">
-                    {/* Task Title */}
+                    {isSubtask && parentTask && (
+                        <div className="text-[11px] font-bold text-slate-400 bg-[#131C2E]/60 px-3.5 py-2 rounded-xl border border-white/[0.06]">
+                            Parent Task: <span className="text-[#38BDF8]">{parentTask.title}</span>
+                        </div>
+                    )}
+
+                    {/* Title */}
                     <div>
                         <input
+                            key={currentItem.id}
                             type="text"
-                            defaultValue={task.title}
+                            defaultValue={currentItem.title}
                             onBlur={(e) => {
                                 const newTitle = e.target.value.trim();
-                                if (newTitle !== '' && newTitle !== task.title) {
-                                    onUpdate(task.id, 'title', newTitle);
+                                if (newTitle !== '' && newTitle !== currentItem.title) {
+                                    onUpdate(currentItem.id, 'title', newTitle);
                                 }
                             }}
                             onKeyDown={(e) => {
@@ -82,31 +120,42 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
                         />
                     </div>
 
-                    <TaskProperties
-                        task={task}
-                        allTasks={allTasks}
-                        statuses={statuses}
+                    {/* Execution properties specialized for Subtasks */}
+                    {isSubtask && (
+                        <TaskProperties
+                            task={currentItem}
+                            allTasks={allTasks}
+                            statuses={statuses}
+                            onUpdate={onUpdate}
+                            projectStartDate={projectStartDate}
+                            projectDueDate={projectDueDate}
+                        />
+                    )}
+
+                    <TaskDescription
+                        key={`desc-${currentItem.id}`}
+                        taskId={currentItem.id}
+                        initialDescription={currentItem.description || ''}
                         onUpdate={onUpdate}
-                        projectStartDate={projectStartDate}
-                        projectDueDate={projectDueDate}
                     />
 
-                    <TaskDescription taskId={task.id} initialDescription={task.description || ''} onUpdate={onUpdate} />
+                    {!isSubtask && (
+                        <TaskSubtasks
+                            task={currentItem}
+                            subtasks={subtasks}
+                            onSubtaskCreated={refreshTasks}
+                            onUpdateSubtask={(subId, status) => onUpdate(subId, 'status', status)}
+                            onSelectSubtask={(sub) => setActiveTask(sub)}
+                        />
+                    )}
 
-                    <TaskSubtasks
-                        task={task}
-                        subtasks={subtasks}
-                        onSubtaskCreated={refreshTasks}
-                        onUpdateSubtask={(subId, status) => onUpdate(subId, 'status', status)}
-                    />
+                    <TaskAttachments taskId={currentItem.id} />
 
-                    <TaskAttachments taskId={task.id} />
+                    <TaskComments taskId={currentItem.id} />
 
-                    <TaskComments taskId={task.id} />
+                    <TaskActivityLog key={`act-${currentItem.id}`} taskId={currentItem.id} />
 
-                    <TaskActivityLog key={task.id} taskId={task.id} />
-
-                    <TaskDeleteZone taskId={task.id} onDelete={onDelete} onClose={onClose} />
+                    <TaskDeleteZone taskId={currentItem.id} onDelete={onDelete} onClose={onClose} />
                 </div>
             </div>
         </div>

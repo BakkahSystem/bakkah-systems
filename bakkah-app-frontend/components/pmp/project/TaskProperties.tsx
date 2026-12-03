@@ -31,6 +31,13 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
     const startDateValue = formatHTMLDate(task.start_date) || '';
     const dueDateValue = formatHTMLDate(task.due_date) || '';
 
+    const dependencyOptions = allTasks.filter((t) => {
+        if (!t.parent_task_id) return false; // السابتاسكس فقط
+        if (t.id === task.id) return false; // استبعاد السابتاسك الحالي
+        if (t.depends_on_task_id === task.id) return false; // منع الاعتماد العكسي المباشر
+        return true;
+    });
+
     return (
         <div className="bg-[#131C2E]/70 p-5 rounded-2xl border border-white/[0.08] space-y-4">
             {/* Status Dropdown */}
@@ -111,25 +118,46 @@ export default function TaskProperties({ task, allTasks, statuses, onUpdate, pro
                             >
                                 None (Can start anytime)
                             </div>
-                            {allTasks
-                                .filter(t => !t.parent_task_id && t.id !== task.id && t.depends_on_task_id !== task.id)
-                                .map(t => (
+                            {dependencyOptions.map((sub) => {
+                                const parentTitle = allTasks.find((p) => p.id === sub.parent_task_id)?.title;
+                                const dueLabel = sub.due_date
+                                    ? new Date(String(sub.due_date)).toLocaleDateString('en-GB', {
+                                        day: '2-digit',
+                                        month: 'short',
+                                    })
+                                    : null;
+
+                                return (
                                     <div
-                                        key={t.id}
-                                        onClick={() => { onUpdate(task.id, 'depends_on_task_id', t.id); setIsDependencyOpen(false); }}
-                                        className={`px-4 py-2.5 cursor-pointer hover:bg-white/[0.06] transition-colors flex items-center justify-between text-xs font-bold ${task.depends_on_task_id === t.id ? 'text-[#38BDF8] bg-[#1E5A7A]/20' : 'text-slate-200'}`}
+                                        key={sub.id}
+                                        onClick={() => {
+                                            onUpdate(task.id, 'depends_on_task_id', sub.id);
+                                            setIsDependencyOpen(false);
+                                        }}
+                                        className={`px-4 py-2.5 cursor-pointer hover:bg-white/[0.06] transition-colors flex items-center justify-between text-xs font-bold ${task.depends_on_task_id === sub.id
+                                                ? 'text-[#38BDF8] bg-[#1E5A7A]/20'
+                                                : 'text-slate-200'
+                                            }`}
                                     >
-                                        <span className="truncate pr-3">{t.title}</span>
-                                        <span className={`text-[10px] px-2 py-0.5 rounded-md border whitespace-nowrap uppercase tracking-wider ${t.status === 'Done'
-                                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
-                                            : t.status === 'In Progress'
-                                                ? 'bg-[#1E5A7A]/30 text-[#38BDF8] border-[#38BDF8]/30'
-                                                : 'bg-white/[0.05] text-slate-400 border-white/[0.1]'
-                                            }`}>
-                                            {t.status}
+                                        <div className="flex flex-col min-w-0 pr-3">
+                                            <span className="truncate">{sub.title}</span>
+                                            <span className="text-[10px] text-slate-500 font-semibold truncate">
+                                                {[parentTitle, dueLabel ? `Due ${dueLabel}` : null].filter(Boolean).join(' • ')}
+                                            </span>
+                                        </div>
+                                        <span
+                                            className={`text-[10px] px-2 py-0.5 rounded-md border whitespace-nowrap uppercase tracking-wider shrink-0 ${sub.status === 'Done'
+                                                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25'
+                                                    : sub.status === 'In Progress'
+                                                        ? 'bg-[#1E5A7A]/30 text-[#38BDF8] border-[#38BDF8]/30'
+                                                        : 'bg-white/[0.05] text-slate-400 border-white/[0.1]'
+                                                }`}
+                                        >
+                                            {sub.status}
                                         </span>
                                     </div>
-                                ))}
+                                );
+                            })}
                         </div>
                     </>
                 )}

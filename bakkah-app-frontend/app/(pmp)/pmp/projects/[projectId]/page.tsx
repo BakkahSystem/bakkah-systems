@@ -1,13 +1,14 @@
 'use client';
 
 import React from 'react';
-import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Sparkles, AlertTriangle, CalendarRange } from 'lucide-react';
+import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange } from 'lucide-react';
 import { useProjectPage, ProjectViewType } from '@/hooks/pmp/useProjectPage';
 import CalendarView from '@/components/pmp/project/CalendarView';
 import TableView, { getStatusUI } from '@/components/pmp/project/TableView';
 import KanbanView from '@/components/pmp/project/KanbanView';
 import MetricsView from '@/components/pmp/project/MetricsView';
 import GanttView from '@/components/pmp/project/GanttView';
+import CostView from '@/components/pmp/project/CostView';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
 import DatePicker from '@/components/ui/DatePicker';
 
@@ -20,6 +21,7 @@ export default function ProjectPage() {
         { id: 'gantt', label: 'Gantt Timeline', icon: <CalendarDays size={16} strokeWidth={2.5} /> },
         { id: 'calendar', label: 'Calendar', icon: <Calendar size={16} strokeWidth={2.5} /> },
         { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
+        { id: 'cost', label: 'Cost', icon: <Wallet size={16} strokeWidth={2.5} /> },
         { id: 'ai', label: 'AI Health', icon: <Sparkles size={16} strokeWidth={2.5} />, isAi: true },
     ];
 
@@ -39,6 +41,7 @@ export default function ProjectPage() {
                         allTasks={p.tasks}
                         isLoading={p.isLoadingData}
                         onUpdate={p.handleUpdateTask}
+                        onDelete={p.handleDeleteTask}
                         onCreate={p.handleCreateTask}
                         onCreateSubtask={p.handleCreateSubtask}
                         isCreating={p.isCreatingTask}
@@ -63,6 +66,7 @@ export default function ProjectPage() {
                 return (
                     <GanttView
                         tasks={p.mainTasks}
+                        allTasks={p.tasks}
                         project={p.project}
                         isLoading={p.isLoadingData}
                         onTaskClick={p.setSelectedTask}
@@ -72,9 +76,30 @@ export default function ProjectPage() {
                     />
                 );
             case 'calendar':
-                return <CalendarView tasks={p.mainTasks} isLoading={p.isLoadingData} onTaskClick={p.setSelectedTask} />;
+                return (
+                    <CalendarView
+                        tasks={p.mainTasks}
+                        allTasks={p.tasks}
+                        isLoading={p.isLoadingData}
+                        onTaskClick={p.setSelectedTask}
+                    />
+                );
             case 'metrics':
-                return <MetricsView tasks={p.mainTasks} isLoading={p.isLoadingData} />;
+                return (
+                    <MetricsView
+                        tasks={p.mainTasks}
+                        allTasks={p.tasks}
+                        isLoading={p.isLoadingData}
+                    />
+                );
+            case 'cost':
+                return p.project ? (
+                    <CostView
+                        projectId={p.project.id}
+                        project={p.project}
+                        onProjectUpdated={() => p.fetchData()}
+                    />
+                ) : null;
             case 'ai':
                 return (
                     <div className="relative overflow-hidden bg-gradient-to-br from-[#131C2E] via-[#111827] to-[#1A1025] rounded-3xl border border-[#38BDF8]/20 p-12 flex flex-col items-center justify-center min-h-[420px] animate-fade-in-up shadow-2xl">
@@ -170,12 +195,12 @@ export default function ProjectPage() {
                             key={tab.id}
                             onClick={() => p.handleViewChange(tab.id)}
                             className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-all border-b-2 whitespace-nowrap rounded-t-xl ${isActive
-                                    ? tab.isAi
-                                        ? 'border-[#F43F5E] text-[#F43F5E] bg-[#B03052]/10'
-                                        : 'border-[#38BDF8] text-[#38BDF8] bg-[#1E5A7A]/15'
-                                    : tab.isAi
-                                        ? 'border-transparent text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/10'
-                                        : 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
+                                ? tab.isAi
+                                    ? 'border-[#F43F5E] text-[#F43F5E] bg-[#B03052]/10'
+                                    : 'border-[#38BDF8] text-[#38BDF8] bg-[#1E5A7A]/15'
+                                : tab.isAi
+                                    ? 'border-transparent text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/10'
+                                    : 'border-transparent text-slate-400 hover:text-slate-100 hover:bg-white/[0.04]'
                                 }`}
                         >
                             {tab.icon}

@@ -3,13 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { pmpCache } from '@/lib/pmpCache';
-import { Loader2, Users, ShieldCheck, Image as ImageIcon, Activity, ArrowRight } from 'lucide-react';
+import { Loader2, Users, ShieldCheck, FolderKanban, Activity, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 
 interface DashboardStats {
     totalUsers: number;
     totalAdmins: number;
-    totalFurniture: number;
+    totalWorkspaces: number;
     recentUsers: any[];
 }
 
@@ -19,25 +19,24 @@ export default function AdminOverviewPage() {
     const cached = pmpCache.get<DashboardStats>(CACHE_KEY);
 
     const [stats, setStats] = useState<DashboardStats>(
-        cached || { totalUsers: 0, totalAdmins: 0, totalFurniture: 0, recentUsers: [] }
+        cached || { totalUsers: 0, totalAdmins: 0, totalWorkspaces: 0, recentUsers: [] }
     );
     const [isLoading, setIsLoading] = useState(!cached);
 
     useEffect(() => {
         const fetchStats = async () => {
             try {
-                // تشغيل الـ 4 استعلامات بالتوازي (أسرع 4 مرات)
-                const [usersRes, adminsRes, furnitureRes, recentRes] = await Promise.all([
+                const [usersRes, adminsRes, spacesRes, recentRes] = await Promise.all([
                     supabase.from('profiles').select('*', { count: 'exact', head: true }),
                     supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'admin'),
-                    supabase.from('furniture_portfolio').select('*', { count: 'exact', head: true }),
+                    supabase.from('pmp_spaces').select('*', { count: 'exact', head: true }),
                     supabase.from('profiles').select('*').order('created_at', { ascending: false }).limit(5),
                 ]);
 
                 const nextStats: DashboardStats = {
                     totalUsers: usersRes.count || 0,
                     totalAdmins: adminsRes.count || 0,
-                    totalFurniture: furnitureRes.count || 0,
+                    totalWorkspaces: spacesRes.count || 0,
                     recentUsers: recentRes.data || [],
                 };
 
@@ -77,9 +76,9 @@ export default function AdminOverviewPage() {
             hover: 'hover:border-[#B03052]/40',
         },
         {
-            title: 'Furniture Items',
-            value: stats.totalFurniture,
-            icon: <ImageIcon size={22} strokeWidth={1.75} className="text-emerald-400" />,
+            title: 'Active Workspaces',
+            value: stats.totalWorkspaces,
+            icon: <FolderKanban size={22} strokeWidth={1.75} className="text-emerald-400" />,
             box: 'bg-emerald-500/15 border-emerald-500/25',
             hover: 'hover:border-emerald-500/35',
         },

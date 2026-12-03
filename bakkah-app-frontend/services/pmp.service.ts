@@ -447,4 +447,99 @@ export const PmpService = {
         if (!response.ok) throw new Error('Failed to fetch folder master gantt data');
         return response.json();
     },
+
+    // --- Project Cost & Expenses ---
+    async getProjectExpenses(projectId: string): Promise<any> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/projects/${projectId}/expenses/`, {
+            method: 'GET',
+            headers,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to fetch project expenses');
+        }
+        return response.json();
+    },
+
+    async createProjectExpense(
+        projectId: string,
+        data: {
+            title: string;
+            amount: number;
+            category?: string;
+            status?: string;
+            expense_date?: string;
+            task_id?: string | null;
+            notes?: string | null;
+        }
+    ): Promise<any> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/projects/${projectId}/expenses/`, {
+            method: 'POST',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to create expense');
+        }
+        return response.json();
+    },
+
+    async deleteProjectExpense(projectId: string, expenseId: string): Promise<any> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/projects/${projectId}/expenses/${expenseId}`, {
+            method: 'DELETE',
+            headers,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to delete expense');
+        }
+        return response.json();
+    },
+
+    async updateProjectBudget(
+        projectId: string,
+        data: { budget: number; currency?: string }
+    ): Promise<any> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/projects/${projectId}`, {
+            method: 'PATCH',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to update project budget');
+        }
+        return response.json();
+    },
+
+    async updateProjectExpense(
+        projectId: string,
+        expenseId: string,
+        data: {
+            title?: string;
+            amount?: number;
+            category?: string;
+            status?: string;
+            expense_date?: string;
+            task_id?: string | null;
+            notes?: string | null;
+        }
+    ): Promise<any> {
+        const headers = await this.getHeaders();
+        const response = await fetch(`${API_URL}/projects/${projectId}/expenses/${expenseId}`, {
+            method: 'PUT',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify(data),
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error(err.detail || 'Failed to update expense');
+        }
+        return response.json();
+    },
 };

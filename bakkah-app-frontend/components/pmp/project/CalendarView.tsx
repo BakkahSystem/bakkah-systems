@@ -1,11 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, CornerDownRight } from 'lucide-react';
 import { CalendarSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
-export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
+export default function CalendarView({ tasks = [], allTasks, isLoading, onTaskClick }: any) {
     const [currentDate, setCurrentDate] = useState(new Date());
+
+    const calendarItems = useMemo(() => {
+        if (Array.isArray(allTasks) && allTasks.length > 0) {
+            return allTasks;
+        }
+        return tasks || [];
+    }, [allTasks, tasks]);
 
     if (isLoading) {
         return <CalendarSkeleton />;
@@ -24,10 +31,10 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
     const nextMonth = () => setCurrentDate(new Date(currentYear, currentMonth + 1, 1));
     const goToToday = () => setCurrentDate(new Date());
 
-    const getTasksForDay = (day: number) => {
-        return tasks.filter((task: any) => {
-            if (!task.due_date) return false;
-            const dueDate = new Date(task.due_date);
+    const getItemsForDay = (day: number) => {
+        return calendarItems.filter((item: any) => {
+            if (!item.due_date) return false;
+            const dueDate = new Date(item.due_date);
             return dueDate.getDate() === day && dueDate.getMonth() === currentMonth && dueDate.getFullYear() === currentYear;
         });
     };
@@ -53,14 +60,14 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
                     </h2>
                 </div>
                 <div className="flex items-center gap-3">
-                    <button onClick={goToToday} className="px-4 py-2 text-xs font-bold text-[#38BDF8] bg-[#1E5A7A]/25 border border-[#38BDF8]/25 hover:bg-[#1E5A7A]/40 rounded-xl transition-colors">
+                    <button type="button" onClick={goToToday} className="px-4 py-2 text-xs font-bold text-[#38BDF8] bg-[#1E5A7A]/25 border border-[#38BDF8]/25 hover:bg-[#1E5A7A]/40 rounded-xl transition-colors cursor-pointer">
                         Today
                     </button>
                     <div className="flex items-center gap-1 bg-[#0B0F1A] border border-white/[0.08] rounded-xl p-1">
-                        <button onClick={prevMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all">
+                        <button type="button" onClick={prevMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all cursor-pointer">
                             <ChevronLeft size={18} />
                         </button>
-                        <button onClick={nextMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all">
+                        <button type="button" onClick={nextMonth} className="p-1.5 text-slate-400 hover:text-slate-100 hover:bg-white/[0.06] rounded-lg transition-all cursor-pointer">
                             <ChevronRight size={18} />
                         </button>
                     </div>
@@ -83,7 +90,7 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
                 {Array.from({ length: daysInMonth }).map((_, i) => {
                     const day = i + 1;
                     const isToday = day === new Date().getDate() && currentMonth === new Date().getMonth() && currentYear === new Date().getFullYear();
-                    const dayTasks = getTasksForDay(day);
+                    const dayItems = getItemsForDay(day);
 
                     return (
                         <div key={day} className={`bg-[#111827] p-2.5 flex flex-col hover:bg-[#151E32] transition-colors ${isToday ? 'ring-1 ring-inset ring-cyan-400/50 bg-cyan-500/[0.05]' : ''}`}>
@@ -91,22 +98,26 @@ export default function CalendarView({ tasks, isLoading, onTaskClick }: any) {
                                 <span className={`text-xs font-bold w-7 h-7 flex items-center justify-center rounded-full ${isToday ? 'bg-cyan-500 text-[#0B0F1A] font-black shadow-[0_0_12px_rgba(34,211,238,0.6)]' : 'text-slate-400'}`}>
                                     {day}
                                 </span>
-                                {dayTasks.length > 0 && (
-                                    <span className="text-[10px] font-bold text-slate-500">{dayTasks.length} tasks</span>
+                                {dayItems.length > 0 && (
+                                    <span className="text-[10px] font-bold text-slate-500">{dayItems.length} items</span>
                                 )}
                             </div>
 
                             <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                                {dayTasks.map((task: any) => (
-                                    <div
-                                        key={task.id}
-                                        onClick={() => onTaskClick && onTaskClick(task)}
-                                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold truncate cursor-pointer hover:brightness-110 transition-all ${getStatusColor(task.status)}`}
-                                        title={task.title}
-                                    >
-                                        {task.title}
-                                    </div>
-                                ))}
+                                {dayItems.map((item: any) => {
+                                    const isSubtask = Boolean(item.parent_task_id);
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            onClick={() => onTaskClick && onTaskClick(item)}
+                                            className={`px-2 py-1.5 rounded-lg border text-[11px] font-bold truncate cursor-pointer hover:brightness-110 transition-all flex items-center gap-1 ${getStatusColor(item.status)} ${isSubtask ? 'opacity-90 border-dashed' : ''}`}
+                                            title={isSubtask ? `Subtask: ${item.title}` : item.title}
+                                        >
+                                            {isSubtask && <CornerDownRight size={11} className="shrink-0 opacity-75" />}
+                                            <span className="truncate">{item.title}</span>
+                                        </div>
+                                    );
+                                })}
                             </div>
                         </div>
                     );

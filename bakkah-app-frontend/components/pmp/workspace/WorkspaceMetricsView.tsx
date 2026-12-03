@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, Clock, CalendarRange, LayoutDashboard, Folder } from 'lucide-react';
+import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, Clock, CalendarRange, LayoutDashboard, Folder, ListChecks } from 'lucide-react';
 import { DashboardSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
 export default function WorkspaceMetricsView({ data, isLoading }: { data: any[]; isLoading: boolean }) {
@@ -15,6 +15,13 @@ export default function WorkspaceMetricsView({ data, isLoading }: { data: any[];
         return data.flatMap(folder =>
             (folder.projects || []).flatMap((p: any) => p.tasks || [])
         ).filter((t: any) => !t.parent_task_id);
+    }, [data]);
+
+    const allSubtasks = useMemo(() => {
+        if (!data) return [];
+        return data.flatMap(folder =>
+            (folder.projects || []).flatMap((p: any) => p.tasks || [])
+        ).filter((t: any) => Boolean(t.parent_task_id));
     }, [data]);
 
     if (isLoading) {
@@ -50,6 +57,10 @@ export default function WorkspaceMetricsView({ data, isLoading }: { data: any[];
     const doneTasks = mainTasks.filter(t => t.status === 'Done').length;
     const inProgressTasks = mainTasks.filter(t => t.status === 'In Progress').length;
     const todoTasks = mainTasks.filter(t => (!t.status || t.status === 'To Do')).length;
+
+    const totalSubtasks = allSubtasks.length;
+    const doneSubtasks = allSubtasks.filter((s: any) => s.status === 'Done').length;
+    const subtaskCompletionRate = totalSubtasks > 0 ? Math.round((doneSubtasks / totalSubtasks) * 100) : 0;
 
     const highPriority = mainTasks.filter(t => t.priority === 'High').length;
     const mediumPriority = mainTasks.filter(t => t.priority === 'Medium').length;
@@ -111,9 +122,18 @@ export default function WorkspaceMetricsView({ data, isLoading }: { data: any[];
 
             {/* Task KPIs */}
             <section>
-                <h2 className="text-base font-black text-slate-200 mb-4 flex items-center gap-2">
-                    <Target className="text-[#38BDF8]" size={18} /> Task Metrics
-                </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <h2 className="text-base font-black text-slate-200 flex items-center gap-2">
+                        <Target className="text-[#38BDF8]" size={18} /> Task Metrics
+                    </h2>
+                    <div className="flex items-center gap-3 text-xs font-bold text-slate-400 bg-[#111827] px-3.5 py-1.5 rounded-xl border border-white/[0.08]">
+                        <span className="flex items-center gap-1.5 text-[#38BDF8]">
+                            <ListChecks size={14} /> Subtasks: {doneSubtasks}/{totalSubtasks}
+                        </span>
+                        <span className="text-slate-600">•</span>
+                        <span>{subtaskCompletionRate}% Done</span>
+                    </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between shadow-lg">
                         <div>

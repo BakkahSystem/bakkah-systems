@@ -12,8 +12,8 @@ from app.modules.tools.routers.pdf_router import router as pdf_router
 
 # PMP Routers
 from app.modules.pmp.routers import (
-    activities, attachments, comments, members, 
-    notifications, projects, spaces, tasks, teams, folders
+    activities, attachments, comments, members,
+    notifications, projects, spaces, tasks, teams, folders, expenses
 )
 
 # Admin & Public Routers
@@ -39,7 +39,7 @@ app.add_middleware(
         "http://localhost:3000",
         "http://127.0.0.1:3000",
         "https://bakkah-frontend-1000661920451.europe-west1.run.app"
-    ], 
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -49,9 +49,10 @@ app.add_middleware(
 # 1. PMP Routes (نظام إدارة المشاريع)
 # ==========================================
 app.include_router(spaces.router, prefix="/api/pmp")
-app.include_router(folders.router, prefix="/api/pmp") 
+app.include_router(folders.router, prefix="/api/pmp")
 app.include_router(projects.router, prefix="/api/pmp")
 app.include_router(tasks.router, prefix="/api/pmp")
+app.include_router(expenses.router, prefix="/api/pmp")
 app.include_router(comments.router, prefix="/api/pmp")
 app.include_router(attachments.router, prefix="/api/pmp/attachments", tags=["Attachments"])
 app.include_router(activities.router, prefix="/api/pmp")

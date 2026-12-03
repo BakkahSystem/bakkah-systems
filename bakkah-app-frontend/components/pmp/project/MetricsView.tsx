@@ -1,22 +1,30 @@
 'use client';
 
 import React from 'react';
-import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, Clock, CalendarRange } from 'lucide-react';
+import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, Clock, CalendarRange, ListChecks } from 'lucide-react';
 import { DashboardSkeleton } from '@/components/pmp/shared/PmpSkeleton';
 
-export default function MetricsView({ tasks, isLoading }: any) {
+export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
     if (isLoading) {
         return <DashboardSkeleton />;
     }
 
-    const totalTasks = tasks.length;
-    const doneTasks = tasks.filter((t: any) => t.status === 'Done').length;
-    const inProgressTasks = tasks.filter((t: any) => t.status === 'In Progress').length;
-    const todoTasks = tasks.filter((t: any) => t.status === 'To Do').length;
+    const sourceList = Array.isArray(allTasks) && allTasks.length > 0 ? allTasks : tasks || [];
+    const mainTasks = sourceList.filter((t: any) => !t.parent_task_id);
+    const subtasks = sourceList.filter((t: any) => Boolean(t.parent_task_id));
 
-    const highPriority = tasks.filter((t: any) => t.priority === 'High').length;
-    const mediumPriority = tasks.filter((t: any) => t.priority === 'Medium').length;
-    const lowPriority = tasks.filter((t: any) => t.priority === 'Low').length;
+    const totalTasks = mainTasks.length;
+    const doneTasks = mainTasks.filter((t: any) => t.status === 'Done').length;
+    const inProgressTasks = mainTasks.filter((t: any) => t.status === 'In Progress').length;
+    const todoTasks = mainTasks.filter((t: any) => (!t.status || t.status === 'To Do')).length;
+
+    const totalSubtasks = subtasks.length;
+    const doneSubtasks = subtasks.filter((s: any) => s.status === 'Done').length;
+    const subtaskCompletionRate = totalSubtasks > 0 ? Math.round((doneSubtasks / totalSubtasks) * 100) : 0;
+
+    const highPriority = mainTasks.filter((t: any) => t.priority === 'High').length;
+    const mediumPriority = mainTasks.filter((t: any) => t.priority === 'Medium').length;
+    const lowPriority = mainTasks.filter((t: any) => (!t.priority || t.priority === 'Low')).length;
 
     const completionRate = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
@@ -25,14 +33,14 @@ export default function MetricsView({ tasks, isLoading }: any) {
     const nextWeek = new Date(today);
     nextWeek.setDate(today.getDate() + 7);
 
-    const overdueTasks = tasks.filter((t: any) => {
+    const overdueTasks = mainTasks.filter((t: any) => {
         if (t.status === 'Done' || !t.due_date) return false;
         const dueDate = new Date(t.due_date);
         dueDate.setHours(0, 0, 0, 0);
         return dueDate < today;
     }).length;
 
-    const upcomingDeadlines = tasks.filter((t: any) => {
+    const upcomingDeadlines = mainTasks.filter((t: any) => {
         if (t.status === 'Done' || !t.due_date) return false;
         const dueDate = new Date(t.due_date);
         dueDate.setHours(0, 0, 0, 0);
@@ -70,6 +78,39 @@ export default function MetricsView({ tasks, isLoading }: any) {
                     </div>
                     <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white backdrop-blur-sm">
                         <TrendingUp size={26} strokeWidth={2.5} />
+                    </div>
+                </div>
+            </div>
+
+            {/* Subtasks Summary */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between shadow-lg">
+                    <div>
+                        <p className="text-xs font-extrabold text-slate-400 uppercase tracking-widest mb-1">Total Subtasks</p>
+                        <h3 className="text-3xl font-black text-slate-100">{totalSubtasks}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-[#1E5A7A]/25 border border-[#38BDF8]/25 flex items-center justify-center text-[#38BDF8]">
+                        <ListChecks size={22} strokeWidth={2.5} />
+                    </div>
+                </div>
+
+                <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between shadow-lg">
+                    <div>
+                        <p className="text-xs font-extrabold text-emerald-400 uppercase tracking-widest mb-1">Subtasks Done</p>
+                        <h3 className="text-3xl font-black text-slate-100">{doneSubtasks}</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
+                        <CheckCircle2 size={22} strokeWidth={2.5} />
+                    </div>
+                </div>
+
+                <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between shadow-lg">
+                    <div>
+                        <p className="text-xs font-extrabold text-[#38BDF8] uppercase tracking-widest mb-1">Subtasks Progress</p>
+                        <h3 className="text-3xl font-black text-slate-100">{subtaskCompletionRate}%</h3>
+                    </div>
+                    <div className="w-12 h-12 rounded-2xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-[#38BDF8]">
+                        <Activity size={22} strokeWidth={2.5} />
                     </div>
                 </div>
             </div>

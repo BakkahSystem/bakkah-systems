@@ -10,8 +10,6 @@ import { SERVICES_LIST } from '@/constants/site';
 import { useAuthStatus } from '@/hooks/auth/useAuthStatus';
 
 export default function HomePage() {
-    const featuredService = SERVICES_LIST.find((s) => s.isFeatured);
-    const gridServices = SERVICES_LIST.filter((s) => !s.isFeatured);
     const { isAuthenticated } = useAuthStatus();
 
     return (
@@ -30,12 +28,12 @@ export default function HomePage() {
                     <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight mb-6 leading-[1.1] text-slate-100">
                         Innovating Solutions across <br />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] via-slate-100 to-[#F43F5E]">
-                            Technology & Craftsmanship
+                            Technology & Digital Systems
                         </span>
                     </h1>
 
                     <p className="max-w-2xl mx-auto text-base sm:text-lg text-slate-400 font-medium mb-10 leading-relaxed">
-                        Your all-in-one ecosystem for dedicated software teams, smart productivity tools, and bespoke interior design.
+                        Your all-in-one ecosystem for dedicated software teams, smart productivity platforms, and practical digital tools.
                     </p>
 
                     <div className="flex flex-wrap justify-center gap-4">
@@ -68,10 +66,10 @@ export default function HomePage() {
                                 About Us
                             </span>
                             <h2 className="text-3xl sm:text-4xl font-black text-slate-100 leading-tight">
-                                We combine technical expertise with creative craftsmanship.
+                                We combine technical expertise with practical engineering.
                             </h2>
                             <p className="text-slate-400 leading-relaxed text-base">
-                                At <strong className="text-slate-200">Bakkah Systems</strong>, we empower businesses with specialized tech support teams (Full Stack & AI), efficient digital utilities like PMP Task Management and PDF tools, along with handcrafted, custom furniture solutions.
+                                At <strong className="text-slate-200">Bakkah Systems</strong>, we empower businesses with specialized tech support teams (Full Stack & AI) and efficient digital platforms like PMP Task Management and smart PDF utilities.
                             </p>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -79,7 +77,7 @@ export default function HomePage() {
                                     'Dedicated Full-Stack & AI Teams',
                                     'Enterprise PMP Workspace',
                                     'Smart Digital Utilities',
-                                    'Bespoke Furniture Craftsmanship'
+                                    'Scalable Cloud & Automation'
                                 ].map((item) => (
                                     <div key={item} className="flex items-center gap-2.5 text-xs font-bold text-slate-300 bg-[#111827] border border-white/[0.06] px-3.5 py-2.5 rounded-xl">
                                         <CheckCircle2 size={15} className="text-[#38BDF8] shrink-0" />
@@ -114,16 +112,15 @@ export default function HomePage() {
                         <h2 className="text-3xl sm:text-5xl font-black text-slate-100 mt-3 tracking-tight">
                             Our Ecosystem
                         </h2>
+                        <p className="max-w-xl mx-auto text-sm sm:text-base text-slate-400 mt-3">
+                            Core platforms, productivity utilities, and engineering teams built to scale together.
+                        </p>
                     </div>
 
-                    <div className="space-y-10">
-                        {featuredService && <ServiceCard service={featuredService} />}
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-left">
-                            {gridServices.map((service) => (
-                                <ServiceCard key={service.id} service={service} />
-                            ))}
-                        </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
+                        {SERVICES_LIST.map((service) => (
+                            <ServiceCard key={service.id} service={service} />
+                        ))}
                     </div>
                 </div>
             </section>

@@ -1,14 +1,21 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 
 interface UseGanttViewProps {
     tasks: any[];
+    allTasks?: any[];
     project: any;
     onUpdate?: (taskId: string, field: string, value: any) => void;
     teams?: any[];
     users?: any[];
 }
+
+export type GanttZoomRange = 14 | 30 | 60;
+
+const GROUP_ROW_HEIGHT = 34;
+const TASK_ROW_HEIGHT = 44;
+const SUBTASK_ROW_HEIGHT = 36;
 
 const parseLocalDate = (dateInput: any): Date | null => {
     if (!dateInput) return null;
@@ -25,7 +32,13 @@ const parseLocalDate = (dateInput: any): Date | null => {
     return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
 };
 
-export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGanttViewProps) {
+const getCreatedTimestamp = (task: any): number => {
+    if (!task?.created_at) return 0;
+    const parsed = new Date(String(task.created_at));
+    return isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+};
+
+export function useGanttView({ tasks, allTasks, project, onUpdate, teams, users }: UseGanttViewProps) {
     const containerRef = useRef<HTMLDivElement>(null);
 
     const [dragState, setDragState] = useState<{
@@ -39,6 +52,42 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
     const tempDatesRef = useRef<Record<string, { start: Date; due: Date }>>({});
     const [timelineWidth, setTimelineWidth] = useState(0);
     const [dateOffset, setDateOffset] = useState(0);
+    const [visibleDays, setVisibleDays] = useState<GanttZoomRange>(30);
+
+    const storageKey = project?.id ? `pmp_gantt_expanded_${project.id}` : null;
+    const [expandedTasks, setExpandedTasks] = useState<Record<string, boolean>>({});
+
+    useEffect(() => {
+        if (!storageKey) return;
+        try {
+            const saved = localStorage.getItem(storageKey);
+            if (saved) {
+                setExpandedTasks(JSON.parse(saved));
+            }
+        } catch {
+            // ignore storage errors
+        }
+    }, [storageKey]);
+
+    const sourceTasks = useMemo(() => {
+        if (allTasks && allTasks.length > 0) return allTasks;
+        return tasks || [];
+    }, [allTasks, tasks]);
+
+    const toggleExpandTask = useCallback((taskId: string, e?: React.MouseEvent) => {
+        if (e) e.stopPropagation();
+        setExpandedTasks(prev => {
+            const next = { ...prev, [taskId]: !prev[taskId] };
+            if (storageKey) {
+                try {
+                    localStorage.setItem(storageKey, JSON.stringify(next));
+                } catch {
+                    // ignore storage errors
+                }
+            }
+            return next;
+        });
+    }, [storageKey]);
 
     useEffect(() => {
         if (!containerRef.current) return;
@@ -49,7 +98,7 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
         return () => observer.disconnect();
     }, []);
 
-    const getTaskDates = (task: any) => {
+    const getTaskDates = useCallback((task: any) => {
         if (tempDates[task.id]) return tempDates[task.id];
         const fallback = parseLocalDate(task.created_at) || new Date();
 
@@ -65,14 +114,73 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
         let due = parseLocalDate(task.due_date) || new Date(start);
         if (due < start) due = new Date(start);
         return { start, due };
-    };
+    }, [tempDates]);
+
+    const compareByCreatedAsc = useCallback((a: any, b: any) => {
+        return getCreatedTimestamp(a) - getCreatedTimestamp(b);
+    }, []);
+
+    const subtasksByParent = useMemo(() => {
+        const map: Record<string, any[]> = {};
+        sourceTasks.forEach((t: any) => {
+            if (t.parent_task_id) {
+                if (!map[t.parent_task_id]) map[t.parent_task_id] = [];
+                map[t.parent_task_id].push(t);
+            }
+        });
+        Object.keys(map).forEach((parentId) => {
+            map[parentId].sort(compareByCreatedAsc);
+        });
+        return map;
+    }, [sourceTasks, compareByCreatedAsc]);
+
+    const getEffectiveDates = useCallback((task: any): { start: Date; due: Date } => {
+        const subs = subtasksByParent[task.id] || [];
+        const datedSubs = subs.filter((s: any) => s.start_date || s.due_date || s.is_milestone || tempDates[s.id]);
+
+        if (!task.parent_task_id && datedSubs.length > 0) {
+            let minStart: Date | null = null;
+            let maxDue: Date | null = null;
+
+            for (const sub of datedSubs) {
+                const d = getTaskDates(sub);
+                if (minStart === null || d.start.getTime() < minStart.getTime()) {
+                    minStart = d.start;
+                }
+                if (maxDue === null || d.due.getTime() > maxDue.getTime()) {
+                    maxDue = d.due;
+                }
+            }
+
+            const ownStart = parseLocalDate(task.start_date);
+            const ownDue = parseLocalDate(task.due_date);
+
+            const start: Date =
+                ownStart && minStart && ownStart.getTime() < minStart.getTime()
+                    ? ownStart
+                    : (minStart ?? getTaskDates(task).start);
+
+            let due: Date =
+                ownDue && maxDue && ownDue.getTime() > maxDue.getTime()
+                    ? ownDue
+                    : (maxDue ?? getTaskDates(task).due);
+
+            if (due.getTime() < start.getTime()) {
+                due = new Date(start);
+            }
+
+            return { start, due };
+        }
+
+        return getTaskDates(task);
+    }, [subtasksByParent, tempDates, getTaskDates]);
 
     useEffect(() => {
         if (!dragState) return;
 
         const handleMouseMove = (e: MouseEvent) => {
             if (!containerRef.current) return;
-            const dayWidth = containerRef.current.offsetWidth / 14;
+            const dayWidth = containerRef.current.offsetWidth / visibleDays;
             const deltaDays = Math.round((e.clientX - dragState.startX) / dayWidth);
 
             let newStart = new Date(dragState.originalStart);
@@ -89,11 +197,11 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
                 if (newDue < newStart) newDue = new Date(newStart);
             }
 
-            const currentTask = tasks.find((t: any) => t.id === dragState.taskId);
+            const currentTask = sourceTasks.find((t: any) => t.id === dragState.taskId);
             if (currentTask?.depends_on_task_id) {
-                const depTask = tasks.find((t: any) => t.id === currentTask.depends_on_task_id);
+                const depTask = sourceTasks.find((t: any) => t.id === currentTask.depends_on_task_id);
                 if (depTask) {
-                    const depDates = getTaskDates(depTask);
+                    const depDates = getEffectiveDates(depTask);
                     const depDue = new Date(depDates.due);
                     depDue.setHours(0, 0, 0, 0);
 
@@ -149,7 +257,7 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
                 };
 
                 const startStr = formatDate(start);
-                const currentTask = tasks.find((t: any) => t.id === dragState.taskId);
+                const currentTask = sourceTasks.find((t: any) => t.id === dragState.taskId);
                 const dueStr = currentTask?.is_milestone ? startStr : formatDate(due);
 
                 const origStartStr = formatDate(dragState.originalStart);
@@ -171,11 +279,13 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
             document.removeEventListener('mousemove', handleMouseMove);
             document.removeEventListener('mouseup', handleMouseUp);
         };
-    }, [dragState, onUpdate, tasks, project]);
+    }, [dragState, onUpdate, sourceTasks, project, visibleDays, getEffectiveDates]);
 
     const groupedTasks = useMemo(() => {
-        if (!tasks) return {};
-        const acc = tasks.reduce((groups: any, task: any) => {
+        const mainOnly = sourceTasks.filter((t: any) => !t.parent_task_id);
+        if (mainOnly.length === 0) return {};
+
+        const acc = mainOnly.reduce((groups: any, task: any) => {
             let groupName = 'General Tasks';
 
             if (task.team_id) {
@@ -200,49 +310,41 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
         }, {});
 
         Object.keys(acc).forEach((groupName) => {
-            acc[groupName].sort((a: any, b: any) => {
-                const aDates = getTaskDates(a);
-                const bDates = getTaskDates(b);
-
-                const startDiff = aDates.start.getTime() - bDates.start.getTime();
-                if (startDiff !== 0) return startDiff;
-
-                const dueDiff = aDates.due.getTime() - bDates.due.getTime();
-                if (dueDiff !== 0) return dueDiff;
-
-                if (Boolean(a.is_milestone) !== Boolean(b.is_milestone)) {
-                    return a.is_milestone ? -1 : 1;
-                }
-
-                const aCreated = parseLocalDate(a.created_at)?.getTime() || 0;
-                const bCreated = parseLocalDate(b.created_at)?.getTime() || 0;
-                return aCreated - bCreated;
-            });
+            acc[groupName].sort(compareByCreatedAsc);
         });
 
         return acc;
-    }, [tasks, teams, users, tempDates]);
+    }, [sourceTasks, teams, users, compareByCreatedAsc]);
 
     const taskYPositions = useMemo(() => {
         const positions: Record<string, number> = {};
         let currentY = 0;
         Object.entries(groupedTasks).forEach(([_, teamTasks]: [string, any]) => {
-            currentY += 44;
+            currentY += GROUP_ROW_HEIGHT;
             teamTasks.forEach((task: any) => {
-                positions[task.id] = currentY + 36;
-                currentY += 72;
+                positions[task.id] = currentY + TASK_ROW_HEIGHT / 2;
+                currentY += TASK_ROW_HEIGHT;
+
+                const subs = subtasksByParent[task.id] || [];
+                if (expandedTasks[task.id] && subs.length > 0) {
+                    subs.forEach((sub: any) => {
+                        positions[sub.id] = currentY + SUBTASK_ROW_HEIGHT / 2;
+                        currentY += SUBTASK_ROW_HEIGHT;
+                    });
+                }
             });
         });
         return positions;
-    }, [groupedTasks]);
+    }, [groupedTasks, subtasksByParent, expandedTasks]);
 
     const baseDate = new Date();
     baseDate.setHours(0, 0, 0, 0);
     baseDate.setDate(baseDate.getDate() + dateOffset);
 
-    const timelineDays = Array.from({ length: 14 }).map((_, i) => {
+    const leadDays = Math.min(3, Math.floor(visibleDays / 5));
+    const timelineDays = Array.from({ length: visibleDays }).map((_, i) => {
         const d = new Date(baseDate);
-        d.setDate(baseDate.getDate() - 3 + i);
+        d.setDate(baseDate.getDate() - leadDays + i);
         return d;
     });
 
@@ -251,16 +353,24 @@ export function useGanttView({ tasks, project, onUpdate, teams, users }: UseGant
 
     const handleMouseDown = (e: React.MouseEvent, type: 'move' | 'left' | 'right', task: any) => {
         e.stopPropagation();
-        const { start, due } = getTaskDates(task);
+        const { start, due } = getEffectiveDates(task);
         setDragState({ type, taskId: task.id, startX: e.clientX, originalStart: start, originalDue: due });
     };
 
     return {
         containerRef,
         dragState,
+        tempDates,
         timelineWidth,
         setDateOffset,
+        visibleDays,
+        setVisibleDays,
+        expandedTasks,
+        toggleExpandTask,
+        subtasksByParent,
+        sourceTasks,
         getTaskDates,
+        getEffectiveDates,
         groupedTasks,
         taskYPositions,
         timelineDays,

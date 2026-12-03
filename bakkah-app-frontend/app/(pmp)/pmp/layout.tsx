@@ -16,7 +16,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
     const pmp = usePmpLayout();
     const searchInputRef = useRef<HTMLInputElement>(null);
 
-    // UX: Ctrl+K / Cmd+K to focus search from anywhere
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -103,7 +102,6 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
             />
 
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative bg-[#0B0F1A]">
-                {/* Soft Ambient Background Glow */}
                 <div className="pointer-events-none absolute -top-24 left-1/3 w-[520px] h-[240px] bg-[#1E5A7A]/15 blur-[130px] rounded-full" />
 
                 <header className="h-16 bg-[#0B0F1A]/80 backdrop-blur-xl border-b border-white/[0.07] flex items-center justify-between px-6 md:px-8 shrink-0 sticky top-0 z-20">
@@ -143,8 +141,9 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
 
                             {pmp.searchQuery ? (
                                 <button
+                                    type="button"
                                     onClick={() => { pmp.setSearchQuery(''); pmp.setIsSearchOpen(false); }}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#F43F5E] transition-colors"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#F43F5E] transition-colors cursor-pointer"
                                 >
                                     <X size={15} />
                                 </button>
@@ -170,8 +169,9 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                                     {pmp.filteredProjects.map(p => (
                                                         <button
                                                             key={p.id}
+                                                            type="button"
                                                             onClick={() => { pmp.router.push(`/pmp/projects/${p.id}`); pmp.setIsSearchOpen(false); pmp.setSearchQuery(''); }}
-                                                            className="w-full text-left px-4 py-2.5 hover:bg-white/[0.05] flex items-center gap-3 transition-colors group"
+                                                            className="w-full text-left px-4 py-2.5 hover:bg-white/[0.05] flex items-center gap-3 transition-colors group cursor-pointer"
                                                         >
                                                             <div className="w-7 h-7 rounded-lg bg-[#1E5A7A]/25 flex items-center justify-center text-[#38BDF8] group-hover:bg-[#1E5A7A] group-hover:text-white transition-colors">
                                                                 <FolderKanban size={14} strokeWidth={1.75} />
@@ -192,8 +192,9 @@ export default function PmpLayout({ children }: { children: React.ReactNode }) {
                                                         return (
                                                             <button
                                                                 key={t.id}
+                                                                type="button"
                                                                 onClick={() => { if (t.project_id) pmp.router.push(`/pmp/projects/${t.project_id}`); pmp.setIsSearchOpen(false); pmp.setSearchQuery(''); }}
-                                                                className="w-full text-left px-4 py-2.5 hover:bg-white/[0.05] flex items-start gap-3 transition-colors group"
+                                                                className="w-full text-left px-4 py-2.5 hover:bg-white/[0.05] flex items-start gap-3 transition-colors group cursor-pointer"
                                                             >
                                                                 <div className="w-7 h-7 rounded-lg bg-white/[0.05] flex items-center justify-center text-slate-400 mt-0.5 group-hover:bg-[#1E5A7A]/30 group-hover:text-[#38BDF8] transition-colors shrink-0">
                                                                     <CheckSquare size={14} strokeWidth={1.75} />

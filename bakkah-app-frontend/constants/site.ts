@@ -11,7 +11,6 @@ export const SITE_DATA = {
         about: '/#about',
         services: '/#services',
         contact: '/#contact',
-        furniture: '/services/furniture',
         fullstack: '/services/fullstack',
         ai: '/services/ai',
         pmp: '/pmp',
@@ -24,7 +23,7 @@ export const SITE_DATA = {
 export interface ServiceItem {
     id: string;
     title: string;
-    category: 'Tech' | 'Tools' | 'Craftsmanship';
+    category: 'Tech' | 'Tools';
     description: string;
     icon: string;
     href: string;
@@ -34,15 +33,6 @@ export interface ServiceItem {
 
 export const SERVICES_LIST: ServiceItem[] = [
     {
-        id: 'furniture',
-        title: 'Bakkah Furniture',
-        category: 'Craftsmanship',
-        description: 'Bespoke, custom-made furniture designs and interior solutions crafted to elevate home and workspace environments.',
-        icon: '🪑',
-        href: SITE_DATA.links.furniture,
-        isFeatured: true,
-    },
-    {
         id: 'pmp',
         title: 'PmP Task Management',
         category: 'Tools',
@@ -50,6 +40,7 @@ export const SERVICES_LIST: ServiceItem[] = [
         icon: '📋',
         href: SITE_DATA.links.pmp,
         badge: 'Productivity Tool',
+        isFeatured: true,
     },
     {
         id: 'pdf-merger',
@@ -76,18 +67,15 @@ export const SERVICES_LIST: ServiceItem[] = [
         icon: '🤖',
         href: SITE_DATA.links.ai,
     },
-
-
 ];
 
 // لو إحنا شغالين على الجهاز (npm run dev)، هيكلم اللوكال هوست
 // لو الكود مرفوع لايف، هيكلم السيرفر بتاع Cloud Run
 const isDevelopment = process.env.NODE_ENV === 'development';
 
-export const BASE_API_URL = isDevelopment 
+export const BASE_API_URL = isDevelopment
     ? 'http://localhost:8000/api' // تأكدي إن ده نفس بورت الـ FastAPI بتاعك
     : 'https://bakkah-backend-1000661920451.europe-west1.run.app/api';
 
 // رابط الـ PMP المخصص
 export const PMP_API_URL = `${BASE_API_URL}/pmp`;
-

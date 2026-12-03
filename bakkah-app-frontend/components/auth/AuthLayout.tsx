@@ -41,12 +41,12 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
                     <h1 className="text-5xl xl:text-6xl font-black mb-6 tracking-tight text-slate-100 leading-[1.1]">
                         Where Innovation Meets <br />
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#38BDF8] via-slate-100 to-[#F43F5E]">
-                            Craftsmanship.
+                            Execution.
                         </span>
                     </h1>
 
                     <p className="text-base text-slate-400 max-w-md leading-relaxed font-medium">
-                        Your unified platform for cutting-edge technology solutions, AI integrations, PMP workspaces, and bespoke furniture designs.
+                        Your unified platform for PMP project workspaces, AI-driven insights, dedicated engineering teams, and smart digital tools.
                     </p>
                 </div>
 

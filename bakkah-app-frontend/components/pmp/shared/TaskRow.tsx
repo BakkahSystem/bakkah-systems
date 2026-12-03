@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Loader2, Circle, AlertCircle, ArrowUpCircle, ChevronRight, ChevronDown, CornerDownRight } from 'lucide-react';
+import { CheckCircle2, Loader2, Circle, AlertCircle, ArrowUpCircle, ChevronRight, ChevronDown, CornerDownRight, Trash2 } from 'lucide-react';
 
 export const getStatusUI = (status: string) => {
     switch (status) {
@@ -62,6 +62,7 @@ const TaskRow = React.memo(function TaskRow({
     isExpanded = false,
     onToggleExpand,
     onUpdate,
+    onDelete,
     onClick,
     statuses,
     members = [],
@@ -97,7 +98,11 @@ const TaskRow = React.memo(function TaskRow({
         >
             <div className={`col-span-5 md:col-span-5 flex items-center gap-2 pr-4 ${isProjectView ? (isSubtask ? 'pl-8' : 'pl-2') : 'pl-12'}`}>
                 {!isSubtask && hasSubtasks && (
-                    <button onClick={onToggleExpand} className="text-slate-500 hover:text-[#38BDF8] transition-colors p-1 rounded-md hover:bg-[#1E5A7A]/20">
+                    <button
+                        type="button"
+                        onClick={onToggleExpand}
+                        className="text-slate-500 hover:text-[#38BDF8] transition-colors p-1 rounded-md hover:bg-[#1E5A7A]/20 cursor-pointer"
+                    >
                         {isExpanded ? <ChevronDown size={14} strokeWidth={2.5} /> : <ChevronRight size={14} strokeWidth={2.5} />}
                     </button>
                 )}
@@ -165,8 +170,23 @@ const TaskRow = React.memo(function TaskRow({
                 )}
             </div>
 
-            <div className="hidden md:block col-span-1 text-[11px] font-medium text-slate-500">
-                {new Date(task.created_at).toLocaleDateString('en-GB')}
+            <div className="hidden md:flex col-span-1 items-center justify-between gap-1 text-[11px] font-medium text-slate-500">
+                <span className="truncate">
+                    {task.created_at ? new Date(task.created_at).toLocaleDateString('en-GB') : '--'}
+                </span>
+                {onDelete && (
+                    <button
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(task);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all shrink-0 cursor-pointer"
+                        title={isSubtask ? 'Delete subtask' : 'Delete task'}
+                    >
+                        <Trash2 size={13} />
+                    </button>
+                )}
             </div>
         </div>
     );
@@ -177,7 +197,8 @@ const TaskRow = React.memo(function TaskRow({
         prev.hasSubtasks === next.hasSubtasks &&
         prev.members === next.members &&
         prev.teams === next.teams &&
-        prev.statuses === next.statuses
+        prev.statuses === next.statuses &&
+        prev.onDelete === next.onDelete
     );
 });
 
