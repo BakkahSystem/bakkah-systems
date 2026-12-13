@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { UserPlus, Check, Search, Loader2, Layers } from 'lucide-react';
 import { useProjectAssignees } from '@/hooks/pmp/useProjectAssignees';
 
@@ -11,6 +11,17 @@ interface Props {
     currentTeamId?: string | null;
     onUpdate: (taskId: string, field: string, value: string | null) => void;
 }
+
+interface NormalizedMember {
+    user_id: string;
+    name: string;
+    role: string;
+}
+
+const resolveMemberName = (u: any): string => {
+    const candidate = u?.name || u?.full_name || u?.username || u?.email;
+    return typeof candidate === 'string' && candidate.trim() ? candidate.trim() : 'Member';
+};
 
 export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, currentTeamId, onUpdate }: Props) {
     const [isOpen, setIsOpen] = useState(false);
@@ -27,6 +38,50 @@ export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, c
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
+    const uniqueMembers = useMemo<NormalizedMember[]>(() => {
+        const map = new Map<string, { user_id: string; name: string; roles: string[] }>();
+
+        for (const raw of members || []) {
+            const uid = String(raw?.user_id || raw?.id || '').trim();
+            if (!uid) continue;
+
+            const resolvedName = resolveMemberName(raw);
+            const roleStr = typeof raw?.role === 'string' && raw.role.trim() ? raw.role.trim() : '';
+
+            const existing = map.get(uid);
+            if (!existing) {
+                map.set(uid, {
+                    user_id: uid,
+                    name: resolvedName,
+                    roles: roleStr ? [roleStr] : [],
+                });
+            } else {
+                if (existing.name === 'Member' && resolvedName !== 'Member') {
+                    existing.name = resolvedName;
+                }
+                if (roleStr && !existing.roles.some(r => r.toLowerCase() === roleStr.toLowerCase())) {
+                    existing.roles.push(roleStr);
+                }
+            }
+        }
+
+        return Array.from(map.values()).map(item => ({
+            user_id: item.user_id,
+            name: item.name,
+            role: item.roles.join(' • '),
+        }));
+    }, [members]);
+
+    const uniqueTeams = useMemo(() => {
+        const seen = new Set<string>();
+        return (teams || []).filter((t: any) => {
+            const id = String(t?.id || '').trim();
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+        });
+    }, [teams]);
+
     const getAvatarProps = (name: string, userId: string) => {
         const colors = [
             'bg-purple-500/25 text-purple-300',
@@ -37,19 +92,21 @@ export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, c
         ];
         const charCode = userId?.charCodeAt(0) || 0;
         const color = colors[charCode % colors.length];
-        const initials = name?.split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'U';
+        const initials = name?.split(' ').filter(Boolean).map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'U';
         return { color, initials };
     };
 
-    const filteredMembers = members.filter(u => u.name?.toLowerCase().includes(search.toLowerCase()));
-    const filteredTeams = teams.filter(t => t.name?.toLowerCase().includes(search.toLowerCase()));
+    const q = search.trim().toLowerCase();
+    const filteredMembers = uniqueMembers.filter(u => u.name.toLowerCase().includes(q));
+    const filteredTeams = uniqueTeams.filter((t: any) => (t.name || '').toLowerCase().includes(q));
 
-    const selectedMember = members.find(u => u.user_id === currentAssigneeId);
-    const selectedTeam = teams.find(t => t.id === currentTeamId);
+    const selectedMember = uniqueMembers.find(u => u.user_id === currentAssigneeId);
+    const selectedTeam = uniqueTeams.find((t: any) => t.id === currentTeamId);
 
     return (
         <div className="relative" ref={dropdownRef}>
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-white/[0.15] bg-[#0B0F1A] hover:border-[#38BDF8]/50 hover:bg-[#1E5A7A]/15 transition-all group w-full sm:w-auto min-w-[140px]"
             >
@@ -99,9 +156,9 @@ export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, c
                                 {filteredTeams.length > 0 && (
                                     <div className="mb-3">
                                         <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-wider px-3 mb-1">Teams</h4>
-                                        {filteredTeams.map(team => (
+                                        {filteredTeams.map((team: any, idx: number) => (
                                             <div
-                                                key={team.id}
+                                                key={`team-${team.id}-${idx}`}
                                                 onClick={() => {
                                                     onUpdate(taskId, 'team_id', team.id);
                                                     setIsOpen(false);
@@ -123,11 +180,11 @@ export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, c
                                 {filteredMembers.length > 0 && (
                                     <div>
                                         <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-wider px-3 mb-1">Members</h4>
-                                        {filteredMembers.map(user => {
+                                        {filteredMembers.map((user, idx) => {
                                             const { color, initials } = getAvatarProps(user.name, user.user_id);
                                             return (
                                                 <div
-                                                    key={user.user_id}
+                                                    key={`member-${user.user_id}-${idx}`}
                                                     onClick={() => {
                                                         onUpdate(taskId, 'assignee_id', user.user_id);
                                                         setIsOpen(false);
@@ -140,7 +197,9 @@ export default function AssigneeSelect({ taskId, projectId, currentAssigneeId, c
                                                         </div>
                                                         <div className="flex flex-col">
                                                             <span className="text-xs font-bold text-slate-200">{user.name}</span>
-                                                            <span className="text-[10px] font-bold text-slate-500 capitalize">{user.role}</span>
+                                                            {user.role && (
+                                                                <span className="text-[10px] font-bold text-slate-500 capitalize">{user.role}</span>
+                                                            )}
                                                         </div>
                                                     </div>
                                                     {currentAssigneeId === user.user_id && <Check size={14} className="text-[#38BDF8]" />}

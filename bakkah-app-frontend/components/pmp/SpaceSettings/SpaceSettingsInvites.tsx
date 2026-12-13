@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Mail, ChevronDown, Send, Loader2, Clock } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { Invitation } from '@/types/pmp.types';
@@ -17,6 +17,16 @@ export default function SpaceSettingsInvites({ spaceId, invitations, setInvitati
     const [role, setRole] = useState('member');
     const [isRoleOpen, setIsRoleOpen] = useState(false);
     const [isInviting, setIsInviting] = useState(false);
+
+    const uniqueInvitations = useMemo(() => {
+        const seen = new Set<string>();
+        return (invitations || []).filter((inv) => {
+            const id = String(inv.id || '').trim();
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+        });
+    }, [invitations]);
 
     const handleInvite = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -82,12 +92,12 @@ export default function SpaceSettingsInvites({ spaceId, invitations, setInvitati
 
             <div className="relative z-10">
                 <h3 className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider mb-3">Pending Invitations</h3>
-                {invitations.length === 0 ? (
+                {uniqueInvitations.length === 0 ? (
                     <p className="text-sm text-slate-500 font-medium p-4 text-center border border-dashed border-white/[0.1] rounded-xl bg-[#131C2E]/40">No pending invitations.</p>
                 ) : (
                     <div className="bg-[#131C2E] border border-white/[0.08] rounded-2xl">
-                        {invitations.map(inv => (
-                            <div key={inv.id} className="flex items-center justify-between p-4 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition-colors">
+                        {uniqueInvitations.map((inv, idx) => (
+                            <div key={`inv-${inv.id}-${idx}`} className="flex items-center justify-between p-4 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition-colors">
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-full bg-amber-500/15 flex items-center justify-center text-amber-400 border border-amber-500/25"><Clock size={18} /></div>
                                     <div>

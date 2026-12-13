@@ -97,17 +97,19 @@ export default function TableView({
                     <TableSkeleton />
                 ) : (
                     <div className="flex flex-col">
-                        {sortedTasks.map((task: Task) => {
-                            const subtasks = allTasks
+                        {sortedTasks.map((task: Task, taskIdx: number) => {
+                            const subtasks = (allTasks || [])
                                 .filter((t: Task) => t.parent_task_id === task.id)
                                 .sort(sortByCreatedAsc);
 
+                            const rowKey = task.id || `task-${taskIdx}`;
+
                             return (
-                                <React.Fragment key={task.id}>
+                                <React.Fragment key={rowKey}>
                                     <TaskRow
                                         task={task}
                                         hasSubtasks={true}
-                                        isExpanded={expandedRows[task.id]}
+                                        isExpanded={!!expandedRows[task.id]}
                                         onToggleExpand={() => toggleRow(task.id)}
                                         onUpdate={onUpdate}
                                         onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: false }) : undefined}
@@ -120,15 +122,15 @@ export default function TableView({
 
                                     {expandedRows[task.id] && (
                                         <div className="bg-[#0B0F1A]/50 animate-fade-in-up border-b border-white/[0.06]">
-                                            {subtasks.map((subtask: Task) => (
+                                            {subtasks.map((subtask: Task, subIdx: number) => (
                                                 <TaskRow
-                                                    task={task}
-                                                    hasSubtasks={true}
-                                                    isExpanded={expandedRows[task.id]}
-                                                    onToggleExpand={() => toggleRow(task.id)}
+                                                    key={subtask.id || `${rowKey}-sub-${subIdx}`}
+                                                    task={subtask}
+                                                    hasSubtasks={false}
+                                                    isExpanded={false}
                                                     onUpdate={onUpdate}
-                                                    onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: false }) : undefined}
-                                                    onClick={() => onTaskClick(task)}
+                                                    onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: true }) : undefined}
+                                                    onClick={() => onTaskClick(subtask)}
                                                     statuses={statuses}
                                                     members={members}
                                                     teams={teams}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Users, Loader2, ChevronDown, UserMinus } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { SpaceMember } from '@/types/pmp.types';
@@ -17,6 +17,16 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
     const [memberToRemove, setMemberToRemove] = useState<SpaceMember | null>(null);
+
+    const uniqueMembers = useMemo(() => {
+        const seen = new Set<string>();
+        return (members || []).filter((m) => {
+            const uid = String(m.user_id || '').trim();
+            if (!uid || seen.has(uid)) return false;
+            seen.add(uid);
+            return true;
+        });
+    }, [members]);
 
     const handleUpdateRole = async (userId: string, newRole: string) => {
         setProcessingId(userId);
@@ -52,14 +62,14 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
 
     return (
         <div className="space-y-4 animate-fade-in-up">
-            {members.length === 0 ? (
+            {uniqueMembers.length === 0 ? (
                 <div className="text-center p-8 bg-[#131C2E] border border-white/[0.08] rounded-2xl">
                     <Users className="w-12 h-12 text-slate-600 mx-auto mb-3" />
                     <p className="text-sm font-bold text-slate-400">Only you are in this space right now.</p>
                 </div>
             ) : (
                 <div className="bg-[#131C2E] border border-white/[0.08] rounded-2xl">
-                    {members.map(member => {
+                    {uniqueMembers.map((member, idx) => {
                         const name = member.name || member.email || 'Unknown User';
                         const initials = name.substring(0, 2).toUpperCase();
                         const colors = [
@@ -73,7 +83,7 @@ export default function SpaceSettingsMembers({ spaceId, members, setMembers, set
                         const isOwner = member.role === 'owner';
 
                         return (
-                            <div key={member.user_id} className="flex items-center justify-between p-4 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition-colors">
+                            <div key={`member-${member.user_id}-${idx}`} className="flex items-center justify-between p-4 border-b border-white/[0.06] last:border-b-0 hover:bg-white/[0.03] transition-colors">
                                 <div className="flex items-center gap-3">
                                     <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-black ${color}`}>{initials}</div>
                                     <div>

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Layers, Plus, Loader2, Trash2, ChevronDown } from 'lucide-react';
 import { PmpService } from '@/services/pmp.service';
 import { SpaceTeam, SpaceMember } from '@/types/pmp.types';
@@ -20,6 +20,26 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
     const [isCreatingTeam, setIsCreatingTeam] = useState(false);
     const [expandedTeamId, setExpandedTeamId] = useState<string | null>(null);
     const [teamToDelete, setTeamToDelete] = useState<SpaceTeam | null>(null);
+
+    const uniqueTeams = useMemo(() => {
+        const seen = new Set<string>();
+        return (teams || []).filter((t) => {
+            const id = String(t.id || '').trim();
+            if (!id || seen.has(id)) return false;
+            seen.add(id);
+            return true;
+        });
+    }, [teams]);
+
+    const uniqueMembers = useMemo(() => {
+        const seen = new Set<string>();
+        return (members || []).filter((m) => {
+            const uid = String(m.user_id || '').trim();
+            if (!uid || seen.has(uid)) return false;
+            seen.add(uid);
+            return true;
+        });
+    }, [members]);
 
     const handleCreateTeam = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -89,11 +109,11 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
             </form>
 
             <div className="relative z-10 space-y-4">
-                {teams.length === 0 ? (
+                {uniqueTeams.length === 0 ? (
                     <p className="text-sm text-slate-500 font-medium p-6 text-center border border-dashed border-white/[0.1] rounded-xl bg-[#131C2E]/40">No teams created yet.</p>
                 ) : (
-                    teams.map(team => (
-                        <div key={team.id} className="bg-[#131C2E] border border-white/[0.08] rounded-2xl overflow-hidden">
+                    uniqueTeams.map((team, idx) => (
+                        <div key={`team-${team.id}-${idx}`} className="bg-[#131C2E] border border-white/[0.08] rounded-2xl overflow-hidden">
                             <div className="flex items-center justify-between p-4 bg-white/[0.02] border-b border-white/[0.06] cursor-pointer hover:bg-white/[0.04] transition-colors" onClick={() => setExpandedTeamId(expandedTeamId === team.id ? null : team.id)}>
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 rounded-xl bg-[#1E5A7A]/25 border border-[#38BDF8]/20 text-[#38BDF8] flex items-center justify-center"><Layers size={19} /></div>
@@ -116,7 +136,7 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                                             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                                             className="font-bold text-slate-100 bg-transparent border-none focus:ring-0 p-0 hover:bg-white/[0.06] rounded px-1 transition-colors outline-none w-full"
                                         />
-                                        <p className="text-xs font-bold text-slate-500">{team.members.length} members</p>
+                                        <p className="text-xs font-bold text-slate-500">{(team.members || []).length} members</p>
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
@@ -129,10 +149,10 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
 
                             {expandedTeamId === team.id && (
                                 <div className="p-2 max-h-60 overflow-y-auto">
-                                    {members.length === 0 ? (
+                                    {uniqueMembers.length === 0 ? (
                                         <p className="text-xs text-slate-500 p-4 text-center">No members available to add.</p>
                                     ) : (
-                                        members.map(member => {
+                                        uniqueMembers.map((member, mIdx) => {
                                             const name = member.name || member.email || 'Unknown User';
                                             const initials = name.substring(0, 2).toUpperCase();
                                             const colors = [
@@ -143,11 +163,11 @@ export default function SpaceSettingsTeams({ spaceId, teams, setTeams, members, 
                                                 'bg-rose-500/25 text-rose-300'
                                             ];
                                             const color = colors[(member.user_id?.charCodeAt(0) || 0) % colors.length];
-                                            const isMember = team.members.includes(member.user_id);
+                                            const isMember = (team.members || []).includes(member.user_id);
                                             const procId = `toggle-${team.id}-${member.user_id}`;
 
                                             return (
-                                                <div key={member.user_id} className="flex items-center justify-between p-2 hover:bg-white/[0.04] rounded-xl transition-colors">
+                                                <div key={`team-member-${team.id}-${member.user_id}-${mIdx}`} className="flex items-center justify-between p-2 hover:bg-white/[0.04] rounded-xl transition-colors">
                                                     <div className="flex items-center gap-3">
                                                         <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${color}`}>{initials}</div>
                                                         <p className="text-sm font-bold text-slate-200">{name}</p>
