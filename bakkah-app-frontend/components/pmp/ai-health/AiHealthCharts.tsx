@@ -1,120 +1,132 @@
 'use client';
 
 import React from 'react';
-import { AlarmClock, Clock } from 'lucide-react';
+import { Clock, PieChart } from 'lucide-react';
 import { AiChartItem, AiDelayedTaskItem } from '@/types/ai-health.types';
 
-const PALETTE = ['#38BDF8', '#F43F5E', '#10B981', '#F59E0B', '#A78BFA', '#2DD4BF'];
+interface ChartPoint {
+    label: string;
+    value: number;
+}
 
-function ChartCard({ chart }: { chart: AiChartItem }) {
-    const values = (chart.data || []).map((d) => Number(d.value) || 0);
-    const maxVal = Math.max(...values, 1);
-    const totalVal = values.reduce((sum, n) => sum + n, 0);
+interface AiHealthChartsProps {
+    charts?: AiChartItem[];
+    delayedTasks?: AiDelayedTaskItem[];
+}
 
-    if (chart.type === 'pie' || chart.type === 'donut') {
-        const radius = 36;
-        const circumference = 2 * Math.PI * radius;
-        let accumulatedOffset = 0;
+const SLICE_COLORS = [
+    '#38BDF8', // sky
+    '#F43F5E', // rose
+    '#34D399', // emerald
+    '#FBBF24', // amber
+    '#A78BFA', // violet
+    '#22D3EE', // cyan
+    '#FB923C', // orange
+];
 
-        return (
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between shadow-lg">
-                <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-sm font-extrabold text-slate-100">{chart.title}</h4>
-                    {chart.unit && (
-                        <span className="text-[11px] font-bold text-[#38BDF8] bg-[#1E5A7A]/25 px-2.5 py-0.5 rounded-full">
-                            {chart.unit}
-                        </span>
-                    )}
-                </div>
+function DonutChartSvg({
+    points,
+    unit,
+}: {
+    points: ChartPoint[];
+    unit?: string;
+}) {
+    const total = points.reduce((acc, p) => acc + Math.max(0, Number(p.value) || 0), 0);
+    const size = 112;
+    const strokeWidth = 14;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = 2 * Math.PI * radius;
 
-                <div className="flex items-center gap-5">
-                    <svg width="92" height="92" viewBox="0 0 92 92" className="shrink-0 -rotate-90">
-                        <circle
-                            cx="46"
-                            cy="46"
-                            r={radius}
-                            fill="transparent"
-                            stroke="rgba(255,255,255,0.06)"
-                            strokeWidth="11"
-                        />
-                        {chart.data.map((datum, idx) => {
-                            const num = Number(datum.value) || 0;
-                            const ratio = totalVal > 0 ? num / totalVal : 0;
-                            const strokeLen = ratio * circumference;
-                            const currentOffset = accumulatedOffset;
-                            accumulatedOffset += strokeLen;
+    let cumulativeLength = 0;
+
+    return (
+        <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="relative shrink-0" style={{ width: size, height: size }}>
+                <svg
+                    width={size}
+                    height={size}
+                    viewBox={`0 0 ${size} ${size}`}
+                    className="-rotate-90"
+                >
+                    <circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={radius}
+                        fill="transparent"
+                        stroke="rgba(255,255,255,0.06)"
+                        strokeWidth={strokeWidth}
+                    />
+
+                    {total > 0 &&
+                        points.map((pt, idx) => {
+                            const val = Math.max(0, Number(pt.value) || 0);
+                            if (val <= 0) return null;
+
+                            const segLen = (val / total) * circumference;
+                            const dashArray = `${segLen} ${circumference}`;
+                            const dashOffset = -cumulativeLength;
+                            cumulativeLength += segLen;
 
                             return (
                                 <circle
-                                    key={`${chart.id}-${datum.label}-${idx}`}
-                                    cx="46"
-                                    cy="46"
+                                    key={`${pt.label}-${idx}`}
+                                    cx={size / 2}
+                                    cy={size / 2}
                                     r={radius}
                                     fill="transparent"
-                                    stroke={PALETTE[idx % PALETTE.length]}
-                                    strokeWidth="11"
-                                    strokeDasharray={`${strokeLen} ${circumference}`}
-                                    strokeDashoffset={-currentOffset}
+                                    stroke={SLICE_COLORS[idx % SLICE_COLORS.length]}
+                                    strokeWidth={strokeWidth}
+                                    strokeDasharray={dashArray}
+                                    strokeDashoffset={dashOffset}
+                                    strokeLinecap="butt"
+                                    className="transition-all duration-300"
                                 />
                             );
                         })}
-                    </svg>
+                </svg>
 
-                    <div className="flex-1 space-y-2 min-w-0">
-                        {chart.data.map((datum, idx) => (
-                            <div key={`${chart.id}-leg-${datum.label}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
-                                <span className="flex items-center gap-2 text-slate-300 truncate">
-                                    <span
-                                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                                        style={{ backgroundColor: PALETTE[idx % PALETTE.length] }}
-                                    />
-                                    <span className="truncate">{datum.label}</span>
-                                </span>
-                                <span className="font-bold text-slate-100 tabular-nums shrink-0">
-                                    {datum.value}
-                                    {chart.unit ? ` ${chart.unit}` : ''}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+                        Total
+                    </span>
+                    <span className="text-xs font-black text-slate-100 tabular-nums leading-tight">
+                        {total}
+                    </span>
+                    {unit && (
+                        <span className="text-[9px] font-semibold text-slate-400 leading-tight">
+                            {unit}
+                        </span>
+                    )}
                 </div>
             </div>
-        );
-    }
 
-    return (
-        <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-5 flex flex-col justify-between shadow-lg">
-            <div className="flex items-center justify-between mb-4">
-                <h4 className="text-sm font-extrabold text-slate-100">{chart.title}</h4>
-                {chart.unit && (
-                    <span className="text-[11px] font-bold text-[#38BDF8] bg-[#1E5A7A]/25 px-2.5 py-0.5 rounded-full">
-                        {chart.unit}
-                    </span>
-                )}
-            </div>
-
-            <div className="space-y-3">
-                {chart.data.map((datum, idx) => {
-                    const num = Number(datum.value) || 0;
-                    const widthPct = Math.min(100, Math.max(0, Math.round((num / maxVal) * 100)));
+            <div className="flex-1 min-w-0 w-full space-y-2">
+                {points.map((pt, idx) => {
+                    const val = Math.max(0, Number(pt.value) || 0);
+                    const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                    const color = SLICE_COLORS[idx % SLICE_COLORS.length];
 
                     return (
-                        <div key={`${chart.id}-bar-${datum.label}-${idx}`} className="space-y-1">
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="text-slate-300 truncate">{datum.label}</span>
-                                <span className="font-bold text-slate-100 tabular-nums">
-                                    {num}
-                                    {chart.unit ? ` ${chart.unit}` : ''}
+                        <div
+                            key={`${pt.label}-${idx}`}
+                            className="flex items-center justify-between gap-2 text-xs"
+                        >
+                            <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: color }}
+                                />
+                                <span className="text-slate-300 font-medium truncate">
+                                    {pt.label}
                                 </span>
                             </div>
-                            <div className="h-2.5 w-full bg-white/[0.06] rounded-full overflow-hidden">
-                                <div
-                                    className="h-full rounded-full transition-all duration-300"
-                                    style={{
-                                        width: `${widthPct}%`,
-                                        backgroundColor: PALETTE[idx % PALETTE.length],
-                                    }}
-                                />
+                            <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                                <span className="text-slate-100 font-extrabold">
+                                    {val}
+                                </span>
+                                <span className="text-[11px] font-bold text-slate-400">
+                                    ({pct}%)
+                                </span>
                             </div>
                         </div>
                     );
@@ -125,63 +137,98 @@ function ChartCard({ chart }: { chart: AiChartItem }) {
 }
 
 export default function AiHealthCharts({
-    charts,
+    charts = [],
     delayedTasks = [],
-}: {
-    charts: AiChartItem[];
-    delayedTasks?: AiDelayedTaskItem[];
-}) {
+}: AiHealthChartsProps) {
     return (
         <div className="space-y-6">
-            {charts.length > 0 && (
+            {Array.isArray(charts) && charts.length > 0 && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {charts.map((chart) => (
-                        <ChartCard key={chart.id} chart={chart} />
-                    ))}
+                    {charts.map((chart) => {
+                        const rawPoints = Array.isArray(chart.data)
+                            ? chart.data
+                            : Array.isArray((chart as any).items)
+                                ? (chart as any).items
+                                : [];
+
+                        const normalizedPoints: ChartPoint[] = rawPoints.map(
+                            (item: any, idx: number) => ({
+                                label: String(item?.label ?? `Item ${idx + 1}`),
+                                value: Number(item?.value) || 0,
+                            })
+                        );
+
+                        return (
+                            <div
+                                key={chart.id}
+                                className="bg-[#111827] border border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-xl space-y-3.5"
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-extrabold text-slate-100 truncate">
+                                        {chart.title}
+                                    </h3>
+                                    {chart.unit && (
+                                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-white/[0.06] text-slate-300 shrink-0">
+                                            {chart.unit}
+                                        </span>
+                                    )}
+                                </div>
+
+                                {normalizedPoints.length === 0 ? (
+                                    <div className="flex items-center gap-2 text-xs text-slate-400 py-6 justify-center">
+                                        <PieChart size={15} />
+                                        No data points available.
+                                    </div>
+                                ) : (
+                                    <DonutChartSvg
+                                        points={normalizedPoints}
+                                        unit={chart.unit}
+                                    />
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             )}
 
-            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between mb-4">
-                    <h4 className="text-sm font-extrabold text-slate-100 flex items-center gap-2">
+            <div className="bg-[#111827] border border-white/[0.08] rounded-2xl p-5 shadow-xl space-y-3">
+                <div className="flex items-center justify-between">
+                    <div className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-100">
                         <Clock size={16} className="text-rose-400" />
                         Delayed Tasks Tracker
-                    </h4>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/25 tabular-nums">
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/30 tabular-nums">
                         {delayedTasks.length} Delayed
                     </span>
                 </div>
 
-                {delayedTasks.length > 0 ? (
+                {delayedTasks.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-2">
+                        No delayed tasks in the selected view.
+                    </p>
+                ) : (
                     <div className="divide-y divide-white/[0.06]">
-                        {delayedTasks.map((task, index) => (
+                        {delayedTasks.map((task, idx) => (
                             <div
-                                key={task.id || `${task.title}-${index}`}
-                                className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                                key={task.id || idx}
+                                className="py-2.5 flex items-center justify-between gap-3 text-xs"
                             >
                                 <div className="min-w-0">
-                                    <p className="font-bold text-slate-100 truncate">{task.title || 'Untitled Task'}</p>
-                                    <p className="text-slate-400 mt-0.5">
-                                        Due: <span className="text-rose-300 font-semibold">{task.due_date || 'N/A'}</span>
-                                    </p>
+                                    <div className="font-bold text-slate-200 truncate">
+                                        {task.title || 'Untitled Task'}
+                                    </div>
+                                    <div className="text-[11px] text-slate-400">
+                                        Status: {task.status || 'To Do'} • Priority: {task.priority || 'Normal'}
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    {task.priority && (
-                                        <span className="px-2.5 py-0.5 rounded-full bg-white/[0.05] text-slate-300 font-semibold">
-                                            {task.priority}
-                                        </span>
-                                    )}
-                                    {task.status && (
-                                        <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
-                                            {task.status}
-                                        </span>
-                                    )}
-                                </div>
+                                {task.due_date && (
+                                    <span className="text-[11px] font-semibold text-rose-300 shrink-0 tabular-nums">
+                                        Due: {task.due_date}
+                                    </span>
+                                )}
                             </div>
                         ))}
                     </div>
-                ) : (
-                    <p className="text-xs text-slate-400">No delayed tasks detected for the current scope.</p>
                 )}
             </div>
         </div>

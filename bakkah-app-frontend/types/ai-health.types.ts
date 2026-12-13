@@ -1,3 +1,4 @@
+export type AiHealthScope = 'project' | 'team' | 'member';
 export interface AiKpiItem {
     id: string;
     label: string;

@@ -51,10 +51,11 @@ export default function AiHealthDashboard({ projectId }: { projectId: string }) 
                                 key={item}
                                 type="button"
                                 onClick={() => handleScopeChange(item)}
-                                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${scope === item
+                                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${
+                                    scope === item
                                         ? 'bg-[#38BDF8] text-slate-950 shadow-sm'
                                         : 'text-slate-300 hover:text-white hover:bg-white/[0.05]'
-                                    }`}
+                                }`}
                             >
                                 {item}
                             </button>

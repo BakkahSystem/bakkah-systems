@@ -1,8 +1,10 @@
 import datetime
+import importlib.util
 import json
 import os
 import sys
 import time
+import types
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -12,36 +14,79 @@ from fastapi import HTTPException, status
 from app.core.config import settings
 from app.core.database import supabase
 
+_AI_PARENT_PKG_NAME = "_bakkah_ai_pkg"
 
-def _find_ai_parent_dir() -> Optional[Path]:
+
+def _ensure_ai_parent_package(pkg_dir: Path) -> None:
+    if _AI_PARENT_PKG_NAME not in sys.modules:
+        pkg_mod = types.ModuleType(_AI_PARENT_PKG_NAME)
+        pkg_mod.__path__ = [str(pkg_dir)]
+        pkg_mod.__package__ = _AI_PARENT_PKG_NAME
+        sys.modules[_AI_PARENT_PKG_NAME] = pkg_mod
+
+
+def _find_ai_pkg_dir() -> Optional[Path]:
     current = Path(__file__).resolve()
     for parent in current.parents:
-        candidate = parent / "bakkah-app-ai"
-        if (candidate / "ai_analytics").exists():
-            return candidate
+        candidates = [
+            parent / "ai" / "ai_analytics",
+            parent / "ai" / "ai-analytics",
+            parent / "bakkah-app-ai" / "ai_analytics",
+            parent / "bakkah-app-ai" / "ai-analytics",
+            parent / "ai_analytics",
+            parent / "ai-analytics",
+        ]
+        for candidate in candidates:
+            if candidate.exists() and candidate.is_dir():
+                return candidate
     return None
 
 
-AI_PARENT_DIR = _find_ai_parent_dir()
-if AI_PARENT_DIR and str(AI_PARENT_DIR) not in sys.path:
-    sys.path.insert(0, str(AI_PARENT_DIR))
+def _load_module_from_path(module_alias: str, file_path: Path) -> Any:
+    if module_alias in sys.modules:
+        return sys.modules[module_alias]
+    if not file_path.exists():
+        return None
+    full_name = f"{_AI_PARENT_PKG_NAME}.{module_alias}" if AI_PKG_DIR else module_alias
+    if full_name in sys.modules:
+        return sys.modules[full_name]
+    spec = importlib.util.spec_from_file_location(full_name, str(file_path))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    mod.__package__ = _AI_PARENT_PKG_NAME
+    sys.modules[full_name] = mod
+    sys.modules[module_alias] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
-from ai_analytics.dashboard import generate_ai_dashboard  # noqa: E402
-from ai_analytics.llm import get_client as get_ai_llm_client  # noqa: E402
 
-try:
-    from ai_analytics.member_analytics import generate_ai_member_dashboard  # noqa: E402
-except ImportError:
-    generate_ai_member_dashboard = None  # type: ignore[assignment]
+AI_PKG_DIR = _find_ai_pkg_dir()
+if AI_PKG_DIR:
+    _ensure_ai_parent_package(AI_PKG_DIR)
+    if str(AI_PKG_DIR.parent) not in sys.path:
+        sys.path.insert(0, str(AI_PKG_DIR.parent))
 
-try:
-    from ai_analytics.team_analytics import generate_ai_team_dashboard  # noqa: E402
-except ImportError:
-    generate_ai_team_dashboard = None  # type: ignore[assignment]
+_dashboard_mod = _load_module_from_path("dashboard", AI_PKG_DIR / "dashboard.py") if AI_PKG_DIR else None
+_llm_mod = _load_module_from_path("llm", AI_PKG_DIR / "llm.py") if AI_PKG_DIR else None
+_member_mod = (
+    _load_module_from_path("member_analytics", AI_PKG_DIR / "member_analytics.py")
+    if AI_PKG_DIR
+    else None
+)
+_team_mod = (
+    _load_module_from_path("team_analytics", AI_PKG_DIR / "team_analytics.py")
+    if AI_PKG_DIR
+    else None
+)
+
+generate_ai_dashboard = getattr(_dashboard_mod, "generate_ai_dashboard", None)
+get_ai_llm_client = getattr(_llm_mod, "get_client", None)
+generate_ai_member_dashboard = getattr(_member_mod, "generate_ai_member_dashboard", None)
+generate_ai_team_dashboard = getattr(_team_mod, "generate_ai_team_dashboard", None)
 
 
 _DASHBOARD_CACHE: Dict[Tuple[str, str, Optional[str], Optional[str]], Dict[str, Any]] = {}
-_CACHE_TTL_SECONDS = 45.0
 _LAST_ENV_SIGNATURE: Optional[Tuple[Optional[str], Optional[str], Optional[str]]] = None
 
 COMPLETED_STATUS = "done"
@@ -62,7 +107,8 @@ def set_cached_dashboard(
 
 
 def invalidate_project_dashboard_cache(project_id: str) -> None:
-    keys_to_remove = [k for k in _DASHBOARD_CACHE if k[0] == str(project_id)]
+    pid = str(project_id).strip()
+    keys_to_remove = [k for k in _DASHBOARD_CACHE if k[0] == pid]
     for k in keys_to_remove:
         _DASHBOARD_CACHE.pop(k, None)
 
@@ -87,10 +133,11 @@ def sync_ai_env_from_settings() -> None:
     if model_val:
         os.environ["OPENROUTER_MODEL"] = model_val
 
-    try:
-        get_ai_llm_client.cache_clear()
-    except AttributeError:
-        pass
+    if callable(get_ai_llm_client):
+        try:
+            get_ai_llm_client.cache_clear()
+        except AttributeError:
+            pass
 
     _LAST_ENV_SIGNATURE = signature
 
@@ -261,7 +308,7 @@ def generate_scoped_ai_summary(
         or getattr(settings, "OPENROUTER_DEFAULT_MODEL", None)
         or "nvidia/nemotron-3-ultra-550b-a55b:free"
     )
-    base_url = getattr(settings, "OPENROUTER_BASE_URL", None) or "https://openrouter.ai/api/v1"
+    base_url = getattr(settings, "OPENROUTER_BASE_URL", None) or "[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)"
     endpoint = (
         base_url
         if base_url.endswith("/chat/completions")
@@ -308,8 +355,8 @@ def generate_scoped_ai_summary(
             )
             if content:
                 return content, "available"
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[AI Health Summary Warning] OpenRouter fallback triggered: {exc}")
 
     return fallback_summary, "fallback"
 

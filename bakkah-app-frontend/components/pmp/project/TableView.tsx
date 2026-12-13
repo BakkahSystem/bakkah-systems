@@ -97,15 +97,13 @@ export default function TableView({
                     <TableSkeleton />
                 ) : (
                     <div className="flex flex-col">
-                        {sortedTasks.map((task: Task, taskIdx: number) => {
-                            const subtasks = (allTasks || [])
+                        {sortedTasks.map((task: Task) => {
+                            const subtasks = allTasks
                                 .filter((t: Task) => t.parent_task_id === task.id)
                                 .sort(sortByCreatedAsc);
 
-                            const rowKey = task.id || `task-${taskIdx}`;
-
                             return (
-                                <React.Fragment key={rowKey}>
+                                <React.Fragment key={task.id}>
                                     <TaskRow
                                         task={task}
                                         hasSubtasks={true}
@@ -122,10 +120,11 @@ export default function TableView({
 
                                     {expandedRows[task.id] && (
                                         <div className="bg-[#0B0F1A]/50 animate-fade-in-up border-b border-white/[0.06]">
-                                            {subtasks.map((subtask: Task, subIdx: number) => (
+                                            {subtasks.map((subtask: Task) => (
                                                 <TaskRow
-                                                    key={subtask.id || `${rowKey}-sub-${subIdx}`}
+                                                    key={subtask.id}
                                                     task={subtask}
+                                                    isSubtask={true}
                                                     hasSubtasks={false}
                                                     isExpanded={false}
                                                     onUpdate={onUpdate}

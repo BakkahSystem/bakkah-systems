@@ -79,23 +79,18 @@ export default function ProjectPage() {
         };
     }, [p.project?.space_id]);
 
-    const hasAdminOrOwnerAccess = useMemo(() => {
+    const canViewRestrictedTabs = useMemo(() => {
         if (!isRoleResolved) return false;
+        if (!p.project?.space_id) return true;
         const isOwner = Boolean(currentUserId && spaceOwnerId && currentUserId === spaceOwnerId);
         return isOwner || spaceMemberRole === 'owner' || spaceMemberRole === 'admin';
-    }, [isRoleResolved, currentUserId, spaceOwnerId, spaceMemberRole]);
-
-    const canViewCost = hasAdminOrOwnerAccess;
-    const canViewAiHealth = hasAdminOrOwnerAccess;
+    }, [isRoleResolved, p.project?.space_id, currentUserId, spaceOwnerId, spaceMemberRole]);
 
     useEffect(() => {
-        if (!isRoleResolved) return;
-        if (!canViewCost && p.activeView === 'cost') {
-            p.handleViewChange('table');
-        } else if (!canViewAiHealth && p.activeView === 'ai') {
+        if (isRoleResolved && !canViewRestrictedTabs && (p.activeView === 'cost' || p.activeView === 'ai')) {
             p.handleViewChange('table');
         }
-    }, [isRoleResolved, canViewCost, canViewAiHealth, p.activeView, p]);
+    }, [isRoleResolved, canViewRestrictedTabs, p.activeView, p]);
 
     const tabs: { id: ProjectViewType; label: string; icon: React.ReactNode; isAi?: boolean }[] = useMemo(() => {
         const list: { id: ProjectViewType; label: string; icon: React.ReactNode; isAi?: boolean }[] = [
@@ -106,16 +101,13 @@ export default function ProjectPage() {
             { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
         ];
 
-        if (canViewCost) {
+        if (canViewRestrictedTabs) {
             list.push({ id: 'cost', label: 'Cost', icon: <Wallet size={16} strokeWidth={2.5} /> });
-        }
-
-        if (canViewAiHealth) {
             list.push({ id: 'ai', label: 'AI Health', icon: <Sparkles size={16} strokeWidth={2.5} />, isAi: true });
         }
 
         return list;
-    }, [canViewCost, canViewAiHealth]);
+    }, [canViewRestrictedTabs]);
 
     const startDateValue = p.project?.start_date
         ? new Date(p.project.start_date).toISOString().split('T')[0]
@@ -185,7 +177,7 @@ export default function ProjectPage() {
                     />
                 );
             case 'cost':
-                if (!canViewCost) return null;
+                if (!canViewRestrictedTabs) return null;
                 return p.project ? (
                     <CostView
                         projectId={p.project.id}
@@ -194,7 +186,7 @@ export default function ProjectPage() {
                     />
                 ) : null;
             case 'ai':
-                if (!canViewAiHealth) return null;
+                if (!canViewRestrictedTabs) return null;
                 return p.project ? (
                     <AiHealthDashboard projectId={p.project.id} />
                 ) : (

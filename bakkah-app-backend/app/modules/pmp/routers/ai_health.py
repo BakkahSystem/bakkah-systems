@@ -1,64 +1,40 @@
-from typing import Literal, Optional
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from fastapi import APIRouter, Depends, Query
-from app.api.dependencies import get_current_user
-from app.modules.pmp.schemas.ai_health import (
-    AiChatRequest,
-    AiChatResponse,
-    AiHealthInputPayload,
-)
+from app.core.database import supabase
+from app.modules.pmp.services.ai_health_context import verify_project_access
 from app.modules.pmp.services.ai_health_service import AiHealthService
 
-router = APIRouter(prefix="/projects/{project_id}/ai-health", tags=["PMP AI Health"])
+router = APIRouter(prefix="/projects/{project_id}/ai-health", tags=["AI Health"])
+security = HTTPBearer(auto_error=False)
 
 
-@router.get("/input", response_model=AiHealthInputPayload)
-async def get_ai_health_input(
-    project_id: str,
-    activities_limit: int = Query(default=25, ge=1, le=100),
-    comments_limit: int = Query(default=25, ge=1, le=100),
-    current_user=Depends(get_current_user),
-):
-    return AiHealthService.build_project_ai_input(
-        project_id=project_id,
-        user_id=str(current_user.id),
-        activities_limit=activities_limit,
-        comments_limit=comments_limit,
-    )
+def _get_current_user_id(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> str:
+    if not credentials or not credentials.credentials:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
+    res = supabase.auth.get_user(credentials.credentials)
+    user = getattr(res, "user", None)
+    if not user or not getattr(user, "id", None):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+    return str(user.id)
 
 
 @router.get("/dashboard")
 async def get_ai_health_dashboard(
     project_id: str,
-    scope: Literal["project", "team", "member"] = Query(default="project"),
+    scope: str = Query(default="project"),
     team_id: Optional[str] = Query(default=None),
     member_id: Optional[str] = Query(default=None),
     force_refresh: bool = Query(default=False),
-    current_user=Depends(get_current_user),
+    user_id: str = Depends(_get_current_user_id),
 ):
+    verify_project_access(project_id=project_id, user_id=user_id)
     return await AiHealthService.get_dashboard(
         project_id=project_id,
-        user_id=str(current_user.id),
+        user_id=user_id,
         scope=scope,
         team_id=team_id,
         member_id=member_id,
         force_refresh=force_refresh,
-    )
-
-
-@router.post("/chat", response_model=AiChatResponse)
-async def chat_with_project_ai(
-    project_id: str,
-    payload: AiChatRequest,
-    current_user=Depends(get_current_user),
-):
-    return await AiHealthService.chat_with_project(
-        project_id=project_id,
-        user_id=str(current_user.id),
-        message=payload.message,
-        model=payload.model,
-        scope=payload.scope,
-        target_id=payload.target_id,
-        year=payload.year,
-        excel_rows=payload.excel_rows,
     )

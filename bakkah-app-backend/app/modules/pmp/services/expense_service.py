@@ -2,6 +2,8 @@ import datetime
 from fastapi import HTTPException, status
 from app.core.database import supabase
 from app.modules.pmp.schemas.expense import ExpenseCreate, ExpenseUpdate
+from app.modules.pmp.services.ai_health_context import invalidate_project_dashboard_cache
+
 
 
 class ExpenseService:
@@ -121,6 +123,7 @@ class ExpenseService:
             res = supabase.table("project_expenses").insert(data).execute()
             if not res.data:
                 raise HTTPException(status_code=400, detail="Failed to create expense")
+            invalidate_project_dashboard_cache(project_id)
             return res.data[0]
         except HTTPException:
             raise
@@ -148,6 +151,7 @@ class ExpenseService:
             )
             if not res.data:
                 raise HTTPException(status_code=404, detail="Expense not found")
+            invalidate_project_dashboard_cache(project_id)
             return res.data[0]
         except HTTPException:
             raise
@@ -167,6 +171,7 @@ class ExpenseService:
             )
             if not res.data:
                 raise HTTPException(status_code=404, detail="Expense not found")
+            invalidate_project_dashboard_cache(project_id)
             return True
         except HTTPException:
             raise
