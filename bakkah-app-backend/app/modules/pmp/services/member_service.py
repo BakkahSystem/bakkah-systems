@@ -11,7 +11,49 @@ class MemberService:
     @staticmethod
     def get_space_members(space_id: str):
         response = supabase.table("space_members").select("*").eq("space_id", space_id).execute()
-        return response.data
+        members = response.data or []
+        if not members:
+            return []
+
+        user_ids = list({str(m["user_id"]) for m in members if m.get("user_id")})
+        profile_map: dict[str, dict[str, str]] = {}
+
+        if user_ids:
+            try:
+                profiles_res = (
+                    supabase.table("profiles")
+                    .select("id, username, email")
+                    .in_("id", user_ids)
+                    .execute()
+                )
+                for p in profiles_res.data or []:
+                    pid = str(p.get("id") or "")
+                    if pid:
+                        profile_map[pid] = {
+                            "username": (p.get("username") or "").strip(),
+                            "email": (p.get("email") or "").strip(),
+                        }
+            except Exception as e:
+                print("Profiles fetch warning in get_space_members:", e)
+
+        enriched = []
+        for m in members:
+            uid = str(m.get("user_id") or "")
+            prof = profile_map.get(uid, {})
+            resolved_name = (
+                prof.get("username")
+                or prof.get("email")
+                or m.get("name")
+                or (f"Team Member {uid[:4]}" if uid else "Unknown User")
+            )
+            enriched.append({
+                **m,
+                "name": resolved_name,
+                "username": prof.get("username") or m.get("username"),
+                "email": prof.get("email") or m.get("email"),
+            })
+
+        return enriched
 
     @staticmethod
     def create_invitation(data: InvitationCreate, user_id: str, background_tasks):
