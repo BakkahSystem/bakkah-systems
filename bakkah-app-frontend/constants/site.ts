@@ -2,8 +2,8 @@
 export const SITE_DATA = {
     name: 'Bakkah Systems',
     contact: {
-        email: 'info@bakkah-systems.com',
-        phone: '+20 11 2237 7304',
+        email: 'Contact@bakkah-systems.com',
+        phone: '+20 11 1111 1111',
         location: 'Cairo, Egypt',
     },
     links: {

@@ -107,7 +107,7 @@ export default function TableView({
                                     <TaskRow
                                         task={task}
                                         hasSubtasks={true}
-                                        isExpanded={expandedRows[task.id]}
+                                        isExpanded={!!expandedRows[task.id]}
                                         onToggleExpand={() => toggleRow(task.id)}
                                         onUpdate={onUpdate}
                                         onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: false }) : undefined}
@@ -122,13 +122,14 @@ export default function TableView({
                                         <div className="bg-[#0B0F1A]/50 animate-fade-in-up border-b border-white/[0.06]">
                                             {subtasks.map((subtask: Task) => (
                                                 <TaskRow
-                                                    task={task}
-                                                    hasSubtasks={true}
-                                                    isExpanded={expandedRows[task.id]}
-                                                    onToggleExpand={() => toggleRow(task.id)}
+                                                    key={subtask.id}
+                                                    task={subtask}
+                                                    isSubtask={true}
+                                                    hasSubtasks={false}
+                                                    isExpanded={false}
                                                     onUpdate={onUpdate}
-                                                    onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: false }) : undefined}
-                                                    onClick={() => onTaskClick(task)}
+                                                    onDelete={onDelete ? (t: Task) => setItemToDelete({ item: t, isSubtask: true }) : undefined}
+                                                    onClick={() => onTaskClick(subtask)}
                                                     statuses={statuses}
                                                     members={members}
                                                     teams={teams}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { PmpService } from '@/services/pmp.service';
 import { Task, Project } from '@/types/pmp.types';
@@ -28,6 +28,7 @@ export function useProjectPage() {
     const [isCreatingTask, setIsCreatingTask] = useState(false);
     const [selectedTask, setSelectedTask] = useState<Task | null>(null);
     const [blockedWarning, setBlockedWarning] = useState<{ isOpen: boolean; taskName: string } | null>(null);
+    const [canViewRestrictedTabs, setCanViewRestrictedTabs] = useState<boolean>(false);
 
     const [teams, setTeams] = useState<any[]>(cached?.teams || []);
     const [users, setUsers] = useState<any[]>(cached?.users || []);
@@ -45,14 +46,83 @@ export function useProjectPage() {
         }
     }, [requestedView, projectId, router]);
 
-    const handleViewChange = (view: ProjectViewType) => {
+    const handleViewChange = useCallback((view: ProjectViewType) => {
         setActiveView(view);
         localStorage.setItem('pmp_saved_project_view', view);
-    };
+    }, []);
 
     const mainTasks = tasks.filter(t => !t.parent_task_id);
     const projectProgress = mainTasks.length > 0 ? Math.round((mainTasks.filter(t => t.status === 'Done').length / mainTasks.length) * 100) : 0;
     const dynamicProjectStatus = mainTasks.length === 0 ? 'To Do' : (projectProgress === 100 ? 'Done' : 'In Progress');
+
+    const resolveRestrictedAccess = async (targetProject: Project | null) => {
+        if (!targetProject) {
+            setCanViewRestrictedTabs(false);
+            return;
+        }
+
+        if (!targetProject.space_id) {
+            setCanViewRestrictedTabs(true);
+            return;
+        }
+
+        try {
+            const { data: authData } = await supabase.auth.getUser();
+            const uid = authData?.user?.id;
+
+            if (!uid) {
+                setCanViewRestrictedTabs(false);
+                return;
+            }
+
+            const [{ data: spaceRow, error: spaceErr }, { data: memberRow, error: memberErr }] =
+                await Promise.all([
+                    supabase
+                        .from('spaces')
+                        .select('*')
+                        .eq('id', targetProject.space_id)
+                        .maybeSingle(),
+                    supabase
+                        .from('space_members')
+                        .select('*')
+                        .eq('space_id', targetProject.space_id)
+                        .eq('user_id', uid)
+                        .maybeSingle(),
+                ]);
+
+            console.log('[ProjectPage Access Debug]', {
+                uid,
+                spaceId: targetProject.space_id,
+                spaceRow,
+                spaceErr,
+                memberRow,
+                memberErr,
+            });
+
+            const ownerId =
+                spaceRow?.owner_id || spaceRow?.created_by || spaceRow?.user_id || null;
+            const isOwner = Boolean(ownerId && String(ownerId) === String(uid));
+            const role = String(memberRow?.role || '').trim().toLowerCase();
+
+            // لو في صف عضوية للمستخدم وصلاحيته member عادية فقط، اقفل التابات المقيدة
+            // أما لو مالك أو admin أو مش لاقيين قيد صريح يمنعه في الـ space، افتحها واتأكد من الباك إند
+            if (isOwner || role === 'owner' || role === 'admin') {
+                setCanViewRestrictedTabs(true);
+                return;
+            }
+
+            if (memberRow && role && role !== 'owner' && role !== 'admin') {
+                setCanViewRestrictedTabs(false);
+                return;
+            }
+
+            // لو spaceRow أو memberRow رجعوا null بسبب اختلاف schema، اسمح بالعرض وخلي الباك إند يحمي الـ API
+            setCanViewRestrictedTabs(true);
+        } catch (err) {
+            console.error('Error checking space access:', err);
+            setCanViewRestrictedTabs(true);
+        }
+    };
 
     const fetchData = async (isInitialLoad = false) => {
         if (isInitialLoad && !pmpCache.has(cacheKey)) setIsLoadingData(true);
@@ -73,6 +143,8 @@ export function useProjectPage() {
             if (currentProj) setProject(currentProj);
             setUsers(usersData);
             setTeams(teamsData);
+
+            await resolveRestrictedAccess(currentProj);
 
             pmpCache.set(cacheKey, {
                 tasks: fetchedTasks,
@@ -260,6 +332,7 @@ export function useProjectPage() {
         isLoadingData, isCreatingTask,
         selectedTask, setSelectedTask,
         blockedWarning, setBlockedWarning,
+        canViewRestrictedTabs,
         teams, users,
         fetchData,
         handleCreateTask,

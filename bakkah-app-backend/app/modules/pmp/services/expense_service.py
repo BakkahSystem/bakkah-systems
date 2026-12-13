@@ -1,24 +1,60 @@
 import datetime
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 from app.core.database import supabase
 from app.modules.pmp.schemas.expense import ExpenseCreate, ExpenseUpdate
+from app.modules.pmp.services.ai_health_context import invalidate_project_dashboard_cache
+
 
 class ExpenseService:
     @staticmethod
-    def get_project_cost_overview(project_id: str):
-        try:
-            proj_res = (
-                supabase.table("projects")
-                .select("id, budget, currency")
-                .eq("id", project_id)
-                .single()
+    def _verify_cost_access(project_id: str, user_id: str) -> dict:
+        proj_res = (
+            supabase.table("projects")
+            .select("id, budget, currency, space_id")
+            .eq("id", project_id)
+            .execute()
+        )
+        project = proj_res.data[0] if proj_res.data else None
+        if not project:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Project not found",
+            )
+
+        space_id = project.get("space_id")
+        if space_id:
+            space_res = (
+                supabase.table("spaces")
+                .select("id, owner_id")
+                .eq("id", space_id)
                 .execute()
             )
-            if not proj_res.data:
-                raise HTTPException(status_code=404, detail="Project not found")
+            space = space_res.data[0] if space_res.data else None
+            if space and str(space.get("owner_id")) == str(user_id):
+                return project
 
-            budget = float(proj_res.data.get("budget") or 0.0)
-            currency = proj_res.data.get("currency") or "USD"
+            member_res = (
+                supabase.table("space_members")
+                .select("role")
+                .eq("space_id", space_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            role = str((member_res.data[0] if member_res.data else {}).get("role") or "").lower()
+            if role not in {"owner", "admin"}:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only workspace owners and admins can access or manage project costs",
+                )
+
+        return project
+
+    @staticmethod
+    def get_project_cost_overview(project_id: str, user_id: str):
+        try:
+            project = ExpenseService._verify_cost_access(project_id, user_id)
+            budget = float(project.get("budget") or 0.0)
+            currency = project.get("currency") or "USD"
 
             exp_res = (
                 supabase.table("project_expenses")
@@ -37,10 +73,10 @@ class ExpenseService:
             for item in expenses:
                 amt = float(item.get("amount") or 0.0)
                 cat = item.get("category") or "general"
-                status = (item.get("status") or "paid").lower()
+                exp_status = (item.get("status") or "paid").lower()
 
                 total_spent += amt
-                if status == "pending":
+                if exp_status == "pending":
                     pending_amount += amt
                 else:
                     paid_amount += amt
@@ -74,6 +110,7 @@ class ExpenseService:
     @staticmethod
     def create_expense(project_id: str, payload: ExpenseCreate, user_id: str):
         try:
+            ExpenseService._verify_cost_access(project_id, user_id)
             data = payload.model_dump(mode="json")
             data["project_id"] = project_id
             data["created_by"] = user_id
@@ -85,6 +122,7 @@ class ExpenseService:
             res = supabase.table("project_expenses").insert(data).execute()
             if not res.data:
                 raise HTTPException(status_code=400, detail="Failed to create expense")
+            invalidate_project_dashboard_cache(project_id)
             return res.data[0]
         except HTTPException:
             raise
@@ -92,8 +130,9 @@ class ExpenseService:
             raise HTTPException(status_code=400, detail=str(e))
 
     @staticmethod
-    def update_expense(expense_id: str, payload: ExpenseUpdate):
+    def update_expense(project_id: str, expense_id: str, payload: ExpenseUpdate, user_id: str):
         try:
+            ExpenseService._verify_cost_access(project_id, user_id)
             update_data = payload.model_dump(exclude_unset=True, mode="json")
             if not update_data:
                 raise HTTPException(status_code=400, detail="No data to update")
@@ -106,10 +145,12 @@ class ExpenseService:
                 supabase.table("project_expenses")
                 .update(update_data)
                 .eq("id", expense_id)
+                .eq("project_id", project_id)
                 .execute()
             )
             if not res.data:
                 raise HTTPException(status_code=404, detail="Expense not found")
+            invalidate_project_dashboard_cache(project_id)
             return res.data[0]
         except HTTPException:
             raise
@@ -117,16 +158,19 @@ class ExpenseService:
             raise HTTPException(status_code=400, detail=str(e))
 
     @staticmethod
-    def delete_expense(expense_id: str):
+    def delete_expense(project_id: str, expense_id: str, user_id: str):
         try:
+            ExpenseService._verify_cost_access(project_id, user_id)
             res = (
                 supabase.table("project_expenses")
                 .delete()
                 .eq("id", expense_id)
+                .eq("project_id", project_id)
                 .execute()
             )
             if not res.data:
                 raise HTTPException(status_code=404, detail="Expense not found")
+            invalidate_project_dashboard_cache(project_id)
             return True
         except HTTPException:
             raise

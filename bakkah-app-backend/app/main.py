@@ -13,7 +13,7 @@ from app.modules.tools.routers.pdf_router import router as pdf_router
 # PMP Routers
 from app.modules.pmp.routers import (
     activities, attachments, comments, members,
-    notifications, projects, spaces, tasks, teams, folders, expenses
+    notifications, projects, spaces, tasks, teams, folders, expenses, ai_health
 )
 
 # Admin & Public Routers
@@ -53,6 +53,7 @@ app.include_router(folders.router, prefix="/api/pmp")
 app.include_router(projects.router, prefix="/api/pmp")
 app.include_router(tasks.router, prefix="/api/pmp")
 app.include_router(expenses.router, prefix="/api/pmp")
+app.include_router(ai_health.router, prefix="/api/pmp")
 app.include_router(comments.router, prefix="/api/pmp")
 app.include_router(attachments.router, prefix="/api/pmp/attachments", tags=["Attachments"])
 app.include_router(activities.router, prefix="/api/pmp")

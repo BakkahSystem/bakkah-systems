@@ -1,0 +1,32 @@
+@'
+# Environment & secrets
+.env
+.env.*
+!.env.example
+bakkah-app-backend/.env
+bakkah-app-backend/.env.*
+bakkah-app-frontend/.env
+bakkah-app-frontend/.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+'@ | Out-File -FilePath F:\bakkah\.gitignore -Encoding utf8

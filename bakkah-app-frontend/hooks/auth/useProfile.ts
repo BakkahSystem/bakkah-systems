@@ -8,15 +8,27 @@ import { useToast } from '@/hooks/shared/useToast';
 
 const CACHE_KEY = 'user_profile_session';
 
+const extractDisplayName = (authUser: any): string => {
+    const meta = authUser?.user_metadata || {};
+    return (
+        meta.username ||
+        meta.full_name ||
+        meta.name ||
+        (authUser?.email ? String(authUser.email).split('@')[0] : '') ||
+        ''
+    );
+};
+
 export function useProfile() {
     const router = useRouter();
     const cachedUser = pmpCache.get<any>(CACHE_KEY);
+    const initialName = cachedUser ? extractDisplayName(cachedUser) : '';
 
     const [user, setUser] = useState<any>(cachedUser || null);
     const [isLoading, setIsLoading] = useState(!cachedUser);
 
-    const [username, setUsername] = useState(cachedUser?.user_metadata?.username || '');
-    const [initialUsername, setInitialUsername] = useState(cachedUser?.user_metadata?.username || '');
+    const [username, setUsername] = useState(initialName);
+    const [initialUsername, setInitialUsername] = useState(initialName);
     const [password, setPassword] = useState('');
 
     const [isSavingUser, setIsSavingUser] = useState(false);
@@ -32,7 +44,7 @@ export function useProfile() {
                 router.push('/signin');
                 return;
             }
-            const currentName = session.user.user_metadata?.username || '';
+            const currentName = extractDisplayName(session.user);
             setUser(session.user);
             setUsername(currentName);
             setInitialUsername(currentName);
@@ -51,7 +63,18 @@ export function useProfile() {
         try {
             const [authRes, profileRes] = await Promise.all([
                 supabase.auth.updateUser({ data: { username: trimmed } }),
-                user ? supabase.from('profiles').update({ full_name: trimmed }).eq('id', user.id) : Promise.resolve({ error: null }),
+                user
+                    ? supabase
+                        .from('profiles')
+                        .upsert(
+                            {
+                                id: user.id,
+                                email: user.email,
+                                username: trimmed,
+                            },
+                            { onConflict: 'id' }
+                        )
+                    : Promise.resolve({ error: null }),
             ]);
 
             if (authRes.error) throw authRes.error;
@@ -64,6 +87,19 @@ export function useProfile() {
             setUser(updatedUser);
             setInitialUsername(trimmed);
             pmpCache.set(CACHE_KEY, updatedUser);
+
+            if (typeof window !== 'undefined') {
+                Object.keys(sessionStorage).forEach((k) => {
+                    if (k.includes('space_settings_') || k.includes('pmp_')) {
+                        sessionStorage.removeItem(k);
+                    }
+                });
+                Object.keys(localStorage).forEach((k) => {
+                    if (k.includes('space_settings_') || k.includes('pmp_')) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            }
 
             showToast('Profile updated successfully!', 'success');
         } catch (error: any) {

@@ -1,29 +1,113 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange } from 'lucide-react';
 import { useProjectPage, ProjectViewType } from '@/hooks/pmp/useProjectPage';
+import { supabase } from '@/lib/supabase';
 import CalendarView from '@/components/pmp/project/CalendarView';
 import TableView, { getStatusUI } from '@/components/pmp/project/TableView';
 import KanbanView from '@/components/pmp/project/KanbanView';
 import MetricsView from '@/components/pmp/project/MetricsView';
 import GanttView from '@/components/pmp/project/GanttView';
 import CostView from '@/components/pmp/project/CostView';
+import AiHealthDashboard from '@/components/pmp/ai-health/AiHealthDashboard';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
 import DatePicker from '@/components/ui/DatePicker';
 
 export default function ProjectPage() {
     const p = useProjectPage();
+    const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+    const [spaceMemberRole, setSpaceMemberRole] = useState<string | null>(null);
+    const [spaceOwnerId, setSpaceOwnerId] = useState<string | null>(null);
+    const [isRoleResolved, setIsRoleResolved] = useState<boolean>(false);
 
-    const tabs: { id: ProjectViewType; label: string; icon: React.ReactNode; isAi?: boolean }[] = [
-        { id: 'table', label: 'Table', icon: <List size={16} strokeWidth={2.5} /> },
-        { id: 'kanban', label: 'Kanban', icon: <LayoutTemplate size={16} strokeWidth={2.5} /> },
-        { id: 'gantt', label: 'Gantt Timeline', icon: <CalendarDays size={16} strokeWidth={2.5} /> },
-        { id: 'calendar', label: 'Calendar', icon: <Calendar size={16} strokeWidth={2.5} /> },
-        { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
-        { id: 'cost', label: 'Cost', icon: <Wallet size={16} strokeWidth={2.5} /> },
-        { id: 'ai', label: 'AI Health', icon: <Sparkles size={16} strokeWidth={2.5} />, isAi: true },
-    ];
+    useEffect(() => {
+        let active = true;
+        const spaceId = p.project?.space_id;
+
+        if (!spaceId) {
+            setSpaceOwnerId(null);
+            setSpaceMemberRole(null);
+            setIsRoleResolved(true);
+            return;
+        }
+
+        setIsRoleResolved(false);
+
+        const resolveSpaceAccess = async () => {
+            try {
+                const { data: { user } } = await supabase.auth.getUser();
+                if (!active) return;
+
+                const uid = user?.id ? String(user.id) : null;
+                setCurrentUserId(uid);
+
+                const [spaceRes, memberRes] = await Promise.all([
+                    supabase
+                        .from('spaces')
+                        .select('id, owner_id')
+                        .eq('id', spaceId)
+                        .maybeSingle(),
+                    uid
+                        ? supabase
+                            .from('space_members')
+                            .select('role')
+                            .eq('space_id', spaceId)
+                            .eq('user_id', uid)
+                            .maybeSingle()
+                        : Promise.resolve({ data: null, error: null } as any),
+                ]);
+
+                if (!active) return;
+
+                setSpaceOwnerId(spaceRes?.data?.owner_id ? String(spaceRes.data.owner_id) : null);
+                setSpaceMemberRole(memberRes?.data?.role ? String(memberRes.data.role).toLowerCase() : null);
+            } catch {
+                if (!active) return;
+                setSpaceOwnerId(null);
+                setSpaceMemberRole(null);
+            } finally {
+                if (active) {
+                    setIsRoleResolved(true);
+                }
+            }
+        };
+
+        resolveSpaceAccess();
+        return () => {
+            active = false;
+        };
+    }, [p.project?.space_id]);
+
+    const canViewRestrictedTabs = useMemo(() => {
+        if (!isRoleResolved) return false;
+        if (!p.project?.space_id) return true;
+        const isOwner = Boolean(currentUserId && spaceOwnerId && currentUserId === spaceOwnerId);
+        return isOwner || spaceMemberRole === 'owner' || spaceMemberRole === 'admin';
+    }, [isRoleResolved, p.project?.space_id, currentUserId, spaceOwnerId, spaceMemberRole]);
+
+    useEffect(() => {
+        if (isRoleResolved && !canViewRestrictedTabs && (p.activeView === 'cost' || p.activeView === 'ai')) {
+            p.handleViewChange('table');
+        }
+    }, [isRoleResolved, canViewRestrictedTabs, p.activeView, p]);
+
+    const tabs: { id: ProjectViewType; label: string; icon: React.ReactNode; isAi?: boolean }[] = useMemo(() => {
+        const list: { id: ProjectViewType; label: string; icon: React.ReactNode; isAi?: boolean }[] = [
+            { id: 'table', label: 'Table', icon: <List size={16} strokeWidth={2.5} /> },
+            { id: 'kanban', label: 'Kanban', icon: <LayoutTemplate size={16} strokeWidth={2.5} /> },
+            { id: 'gantt', label: 'Gantt Timeline', icon: <CalendarDays size={16} strokeWidth={2.5} /> },
+            { id: 'calendar', label: 'Calendar', icon: <Calendar size={16} strokeWidth={2.5} /> },
+            { id: 'metrics', label: 'Metrics', icon: <LineChart size={16} strokeWidth={2.5} /> },
+        ];
+
+        if (canViewRestrictedTabs) {
+            list.push({ id: 'cost', label: 'Cost', icon: <Wallet size={16} strokeWidth={2.5} /> });
+            list.push({ id: 'ai', label: 'AI Health', icon: <Sparkles size={16} strokeWidth={2.5} />, isAi: true });
+        }
+
+        return list;
+    }, [canViewRestrictedTabs]);
 
     const startDateValue = p.project?.start_date
         ? new Date(p.project.start_date).toISOString().split('T')[0]
@@ -93,6 +177,7 @@ export default function ProjectPage() {
                     />
                 );
             case 'cost':
+                if (!canViewRestrictedTabs) return null;
                 return p.project ? (
                     <CostView
                         projectId={p.project.id}
@@ -101,21 +186,12 @@ export default function ProjectPage() {
                     />
                 ) : null;
             case 'ai':
-                return (
-                    <div className="relative overflow-hidden bg-gradient-to-br from-[#131C2E] via-[#111827] to-[#1A1025] rounded-3xl border border-[#38BDF8]/20 p-12 flex flex-col items-center justify-center min-h-[420px] animate-fade-in-up shadow-2xl">
-                        <div className="pointer-events-none absolute -top-20 -right-20 w-72 h-72 bg-[#B03052]/20 blur-[100px] rounded-full" />
-                        <div className="pointer-events-none absolute -bottom-20 -left-20 w-72 h-72 bg-[#1E5A7A]/30 blur-[100px] rounded-full" />
-
-                        <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#1E5A7A]/30 to-[#B03052]/30 border border-white/10 flex items-center justify-center mb-6 shadow-[0_0_30px_rgba(56,189,248,0.15)]">
-                            <Sparkles className="w-10 h-10 text-[#38BDF8]" strokeWidth={1.8} />
-                        </div>
-                        <h3 className="text-2xl font-black text-slate-100 tracking-tight mb-2">AI Project Health & WBS</h3>
-                        <p className="text-sm text-slate-400 max-w-md text-center mb-6 leading-relaxed">
-                            Predictive schedule analysis, critical path risk detection, and automated resource optimization powered by Bakkah AI.
-                        </p>
-                        <div className="px-5 py-2 bg-gradient-to-r from-[#1E5A7A] to-[#B03052] text-white text-xs font-black rounded-full uppercase tracking-widest shadow-lg shadow-[#1E5A7A]/30">
-                            Coming Soon
-                        </div>
+                if (!canViewRestrictedTabs) return null;
+                return p.project ? (
+                    <AiHealthDashboard projectId={p.project.id} />
+                ) : (
+                    <div className="bg-[#111827] border border-white/[0.08] rounded-3xl p-12 text-center text-sm text-slate-400">
+                        Loading project context...
                     </div>
                 );
             default:
