@@ -140,8 +140,11 @@ def test_send_response_status_rules():
     partial = build_send_response("rid-12345678", [sent, failed])
     assert (partial.status, partial.sent_count, partial.failed_count) == (SendStatus.PARTIAL, 1, 1)
     assert build_send_response("rid-12345678", [failed]).status == SendStatus.FAILED
-    rejected = build_send_response("rid-12345678", [], [Issue(code="TOO_MANY_RECIPIENTS", message="x")])
+    rejected = build_send_response(
+        "rid-12345678", [],
+        questions=[ClarificationQuestion(field="recipients", question="Remove 10?", code="TOO_MANY_RECIPIENTS")])
     assert rejected.status == SendStatus.REJECTED
+    assert rejected.questions[0].code == "TOO_MANY_RECIPIENTS"
 
 
 def test_settings_defaults_and_env(monkeypatch):

@@ -30,8 +30,18 @@ Request (`MeetingDraftRequest`): `message`, `timezone` (the user's IANA zone; fa
 
 Response (`MeetingDraftResponse`), `status`:
 - `ready`: `start_at`, `end_at`, `duration_minutes`, `timezone`, `meeting_link`, `target` are all set.
-- `needs_clarification`: show `questions` to the user (e.g. missing link, "6 AM or PM?", which task).
-- `invalid`: `errors` with stable codes: `DATE_IN_PAST`, `INVALID_LINK`, `DURATION_TOO_LONG`, ...
+  `warnings` are friendly notes to show next to the preview (e.g. no title, date more than 180 days away).
+- `needs_clarification`: show each `questions[].question` to the user as the assistant's message.
+  The text is ready to display, in the language of the request. **The user never sees an error message**:
+  a missing value, a time in the past, a bad link or a too-long duration all come back as a question
+  (e.g. "That time has already passed. What date and time should the meeting be?").
+  `questions[].code` is stable (for logs/UI): `MISSING_DATE`, `MISSING_LINK`, `MISSING_TARGET`,
+  `TARGET_TYPE_MISMATCH`, `DATE_IN_PAST`, `INVALID_LINK`, `DURATION_TOO_LONG`, `INVALID_DURATION`.
+  The unusable value is removed from `draft`; send the draft back as `previous_draft` with the
+  user's answer as `message`.
+- `invalid` is reserved and is not used for user mistakes. `errors` stays empty.
+
+Question text can contain text the user typed (e.g. the wrong link): **escape it** when rendering.
 
 `start_at`/`end_at` are timezone-aware (offset included). Defaults: 60 minutes, 480 max.
 The AI never invents a date, time, link or target: it asks.
@@ -67,6 +77,11 @@ and `confirmed: true` (the request is rejected if it is missing or false).
 Response (`MeetingSendResponse`): overall `status` (`sent` / `partial` / `failed` / `rejected`),
 counts, and one `RecipientResult` per email (`sent` / `failed` / `skipped`, provider id, error).
 A failure for one recipient never stops the others.
+
+`rejected` means nothing was sent: `questions` explain what to fix, again as friendly questions
+(the meeting time passed between preview and confirm: `DATE_IN_PAST`; more than 50 recipients:
+`TOO_MANY_RECIPIENTS`, "Please remove 10 of them..."; details incomplete). The draft is
+re-validated and duplicate emails are removed right before sending.
 
 ## 6. Email (Resend)
 

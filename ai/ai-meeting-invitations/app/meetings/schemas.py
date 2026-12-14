@@ -37,7 +37,7 @@ class Language(str, Enum):
 class DraftStatus(str, Enum):
     READY = "ready"                              # valid: can be previewed
     NEEDS_CLARIFICATION = "needs_clarification"  # ask the user (see questions)
-    INVALID = "invalid"                          # cannot be used (see errors)
+    INVALID = "invalid"                          # reserved: not used for user mistakes
 
 
 class RecipientSource(str, Enum):
@@ -74,12 +74,16 @@ class Issue(BaseModel):
 
 
 class ClarificationQuestion(BaseModel):
-    """Something essential is missing: the assistant asks the user."""
+    """
+    Something is missing or needs fixing: the assistant asks the user in a
+    friendly sentence (user's language). Nothing is ever shown as an "error".
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    field: str  # date | time | meeting_link | target | duration
-    question: str
+    field: str  # date | meeting_link | target | duration | recipients
+    question: str  # ready to show to the user
+    code: Optional[str] = None  # stable code for logs/UI, e.g. DATE_IN_PAST
 
 
 class MeetingTarget(BaseModel):
@@ -316,22 +320,25 @@ class MeetingSendResponse(BaseModel):
     failed_count: int = 0
     skipped_count: int = 0
     results: list[RecipientResult] = Field(default_factory=list)
-    errors: list[Issue] = Field(default_factory=list)
+    questions: list[ClarificationQuestion] = Field(default_factory=list)  # when rejected
+    errors: list[Issue] = Field(default_factory=list)  # unexpected failures only
 
 
 def build_send_response(
     request_id: str,
     results: list[RecipientResult],
     errors: list[Issue] | None = None,
+    questions: list[ClarificationQuestion] | None = None,
 ) -> MeetingSendResponse:
     """Count the per-recipient results and derive the overall status."""
 
     errors = errors or []
+    questions = questions or []
     sent = sum(r.status == DeliveryStatus.SENT for r in results)
     failed = sum(r.status == DeliveryStatus.FAILED for r in results)
     skipped = sum(r.status == DeliveryStatus.SKIPPED for r in results)
 
-    if errors and not results:
+    if (errors or questions) and not results:
         status = SendStatus.REJECTED
     elif failed == 0:
         status = SendStatus.SENT
@@ -348,5 +355,6 @@ def build_send_response(
         failed_count=failed,
         skipped_count=skipped,
         results=results,
+        questions=questions,
         errors=errors,
     )
