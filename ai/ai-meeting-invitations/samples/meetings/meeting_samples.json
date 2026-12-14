@@ -1,0 +1,237 @@
+{
+  "draft_request_en": {
+    "message": "Send a meeting invitation to all members of task Site Survey tomorrow at 6 PM, and include this meeting link https://meet.google.com/abc-defg-hij",
+    "timezone": "Africa/Cairo",
+    "now": "2026-12-14T09:30:00+02:00",
+    "context": {
+      "type": "task",
+      "id": "b1f0c8a2-0000-4000-8000-000000000001",
+      "reference": "Site Survey"
+    },
+    "previous_draft": null
+  },
+  "draft_request_ar": {
+    "message": "ابعت دعوة اجتماع لكل أعضاء المشروع بكرة الساعة 6 مساءً، ده اللينك https://zoom.us/j/123456789",
+    "timezone": "Africa/Cairo",
+    "now": "2026-12-14T09:30:00+02:00",
+    "context": {
+      "type": "project",
+      "id": "c2a1d9b3-0000-4000-8000-000000000002",
+      "reference": null
+    },
+    "previous_draft": null
+  },
+  "draft_request_answer_link": {
+    "message": "https://meet.google.com/abc-defg-hij",
+    "timezone": "Africa/Cairo",
+    "now": "2026-12-14T09:30:00+02:00",
+    "context": null,
+    "previous_draft": {
+      "title": "Project Planning",
+      "description": null,
+      "start_at": "2026-12-15T18:00:00+02:00",
+      "end_at": "2026-12-15T19:00:00+02:00",
+      "duration_minutes": 60,
+      "timezone": "Africa/Cairo",
+      "meeting_link": null,
+      "target": {
+        "type": "project",
+        "id": "c2a1d9b3-0000-4000-8000-000000000002",
+        "reference": null
+      },
+      "language": "en"
+    }
+  },
+  "draft_response_ready": {
+    "contract_version": "1.0",
+    "status": "ready",
+    "draft": {
+      "title": "Project Planning",
+      "description": null,
+      "start_at": "2026-12-15T18:00:00+02:00",
+      "end_at": "2026-12-15T19:00:00+02:00",
+      "duration_minutes": 60,
+      "timezone": "Africa/Cairo",
+      "meeting_link": "https://meet.google.com/abc-defg-hij",
+      "target": {
+        "type": "project",
+        "id": "c2a1d9b3-0000-4000-8000-000000000002",
+        "reference": null
+      },
+      "language": "en"
+    },
+    "questions": [],
+    "errors": [],
+    "warnings": []
+  },
+  "draft_response_needs_link": {
+    "contract_version": "1.0",
+    "status": "needs_clarification",
+    "draft": {
+      "title": "Project Planning",
+      "description": null,
+      "start_at": "2026-12-15T18:00:00+02:00",
+      "end_at": "2026-12-15T19:00:00+02:00",
+      "duration_minutes": 60,
+      "timezone": "Africa/Cairo",
+      "meeting_link": null,
+      "target": {
+        "type": "project",
+        "id": "c2a1d9b3-0000-4000-8000-000000000002",
+        "reference": null
+      },
+      "language": "en"
+    },
+    "questions": [
+      {
+        "field": "meeting_link",
+        "question": "What is the meeting link?"
+      }
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "draft_response_needs_am_pm": {
+    "contract_version": "1.0",
+    "status": "needs_clarification",
+    "draft": {
+      "title": null,
+      "description": null,
+      "start_at": null,
+      "end_at": null,
+      "duration_minutes": null,
+      "timezone": "Africa/Cairo",
+      "meeting_link": "https://meet.google.com/abc-defg-hij",
+      "target": {
+        "type": "task",
+        "id": null,
+        "reference": "Site Survey"
+      },
+      "language": "en"
+    },
+    "questions": [
+      {
+        "field": "time",
+        "question": "Is the meeting at 6 AM or 6 PM?"
+      }
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "draft_response_invalid_past": {
+    "contract_version": "1.0",
+    "status": "invalid",
+    "draft": {
+      "title": null,
+      "description": null,
+      "start_at": "2026-12-13T18:00:00+02:00",
+      "end_at": null,
+      "duration_minutes": null,
+      "timezone": "Africa/Cairo",
+      "meeting_link": "https://meet.google.com/abc-defg-hij",
+      "target": {
+        "type": "task",
+        "id": null,
+        "reference": "Site Survey"
+      },
+      "language": "en"
+    },
+    "questions": [],
+    "errors": [
+      {
+        "code": "DATE_IN_PAST",
+        "message": "The meeting time is in the past.",
+        "field": "start_at"
+      }
+    ],
+    "warnings": []
+  },
+  "recipients_result": {
+    "target": {
+      "type": "project",
+      "id": "c2a1d9b3-0000-4000-8000-000000000002",
+      "name": "Project Planning"
+    },
+    "recipients": [
+      {
+        "user_id": "u-1",
+        "name": "Sara Ali",
+        "email": "sara@example.com",
+        "source": "space_member"
+      },
+      {
+        "user_id": "u-2",
+        "name": "Omar Hassan",
+        "email": "omar@example.com",
+        "source": "space_member"
+      }
+    ],
+    "total": 2,
+    "max_recipients": 50,
+    "over_limit": false
+  },
+  "send_request": {
+    "request_id": "req-2026-12-14-0001",
+    "draft": {
+      "title": "Project Planning",
+      "description": null,
+      "start_at": "2026-12-15T18:00:00+02:00",
+      "end_at": "2026-12-15T19:00:00+02:00",
+      "duration_minutes": 60,
+      "timezone": "Africa/Cairo",
+      "meeting_link": "https://meet.google.com/abc-defg-hij",
+      "target": {
+        "type": "project",
+        "id": "c2a1d9b3-0000-4000-8000-000000000002",
+        "reference": null
+      },
+      "language": "en"
+    },
+    "organizer": {
+      "user_id": "u-9",
+      "name": "Ahmed Mohamed",
+      "email": "ahmed@example.com"
+    },
+    "recipients": [
+      {
+        "user_id": "u-1",
+        "name": "Sara Ali",
+        "email": "sara@example.com",
+        "source": "space_member"
+      },
+      {
+        "user_id": "u-2",
+        "name": "Omar Hassan",
+        "email": "omar@example.com",
+        "source": "space_member"
+      }
+    ],
+    "confirmed": true
+  },
+  "send_response_partial": {
+    "contract_version": "1.0",
+    "request_id": "req-2026-12-14-0001",
+    "status": "partial",
+    "total_recipients": 2,
+    "sent_count": 1,
+    "failed_count": 1,
+    "skipped_count": 0,
+    "results": [
+      {
+        "email": "sara@example.com",
+        "name": "Sara Ali",
+        "status": "sent",
+        "provider_message_id": "re_123",
+        "error": null
+      },
+      {
+        "email": "omar@example.com",
+        "name": "Omar Hassan",
+        "status": "failed",
+        "provider_message_id": null,
+        "error": "Resend rejected the address"
+      }
+    ],
+    "errors": []
+  }
+}
