@@ -57,6 +57,7 @@ export const getPriorityUI = (priority: string) => {
 
 const TaskRow = React.memo(function TaskRow({
     task,
+    durationDays = 0,
     isSubtask = false,
     hasSubtasks = false,
     isExpanded = false,
@@ -91,34 +92,32 @@ const TaskRow = React.memo(function TaskRow({
 
     return (
         <div
-            className={`grid grid-cols-12 gap-4 px-6 py-3.5 items-center hover:bg-white/[0.04] transition-colors group relative border-b border-white/[0.06] ${
-                isSubtask ? 'bg-white/[0.02]' : 'bg-transparent'
-            }`}
+            className={`grid grid-cols-12 gap-4 px-6 py-3.5 items-center hover:bg-white/[0.04] transition-colors group relative border-b border-white/[0.06] ${isSubtask ? 'bg-white/[0.02]' : 'bg-transparent'
+                }`}
             style={{ zIndex }}
         >
-            <div className={`col-span-5 md:col-span-5 flex items-center gap-2 pr-4 ${isProjectView ? (isSubtask ? 'pl-8' : 'pl-2') : 'pl-12'}`}>
+            <div className={`col-span-4 flex items-center gap-2 pr-3 min-w-0 ${isProjectView ? (isSubtask ? 'pl-8' : 'pl-2') : 'pl-12'}`}>
                 {!isSubtask && hasSubtasks && (
                     <button
                         type="button"
                         onClick={onToggleExpand}
-                        className="text-slate-500 hover:text-[#38BDF8] transition-colors p-1 rounded-md hover:bg-[#1E5A7A]/20 cursor-pointer"
+                        className="text-slate-500 hover:text-[#38BDF8] transition-colors p-1 rounded-md hover:bg-[#1E5A7A]/20 cursor-pointer shrink-0"
                     >
                         {isExpanded ? <ChevronDown size={14} strokeWidth={2.5} /> : <ChevronRight size={14} strokeWidth={2.5} />}
                     </button>
                 )}
-                {!isSubtask && !hasSubtasks && <div className="w-6" />}
-                {isSubtask && <CornerDownRight size={14} className="text-slate-600 mr-1" />}
+                {!isSubtask && !hasSubtasks && <div className="w-6 shrink-0" />}
+                {isSubtask && <CornerDownRight size={14} className="text-slate-600 mr-1 shrink-0" />}
                 <span
                     onClick={onClick}
-                    className={`font-bold text-sm truncate cursor-pointer transition-colors ${
-                        isSubtask ? 'text-slate-400 hover:text-[#38BDF8]' : 'text-slate-200 hover:text-[#38BDF8]'
-                    }`}
+                    className={`font-bold text-sm truncate cursor-pointer transition-colors ${isSubtask ? 'text-slate-400 hover:text-[#38BDF8]' : 'text-slate-200 hover:text-[#38BDF8]'
+                        }`}
                 >
                     {task.title}
                 </span>
             </div>
 
-            <div className="col-span-2 md:col-span-2 flex items-center">
+            <div className="col-span-2 flex items-center">
                 {task.team_id && team ? (
                     <div className="w-7 h-7 rounded-md bg-[#1E5A7A]/30 text-[#38BDF8] flex items-center justify-center text-[10px] font-black border border-[#38BDF8]/30" title={team.name}>
                         {getInitials(team.name)}
@@ -134,7 +133,7 @@ const TaskRow = React.memo(function TaskRow({
                 )}
             </div>
 
-            <div className="col-span-3 md:col-span-2 relative">
+            <div className="col-span-2 relative">
                 <div onClick={() => setIsStatusOpen(!isStatusOpen)} className="cursor-pointer w-fit hover:opacity-85 transition-opacity">
                     {getStatusUI(task.status)}
                 </div>
@@ -152,7 +151,7 @@ const TaskRow = React.memo(function TaskRow({
                 )}
             </div>
 
-            <div className="col-span-2 md:col-span-2 relative">
+            <div className="col-span-2 relative">
                 <div onClick={() => setIsPriorityOpen(!isPriorityOpen)} className="cursor-pointer w-fit hover:opacity-85 transition-opacity">
                     {getPriorityUI(task.priority)}
                 </div>
@@ -170,29 +169,43 @@ const TaskRow = React.memo(function TaskRow({
                 )}
             </div>
 
-            <div className="hidden md:flex col-span-1 items-center justify-between gap-1 text-[11px] font-medium text-slate-500">
-                <span className="truncate">
+            <div className="col-span-2 flex items-center justify-between gap-4 text-[11px] font-medium text-slate-400">
+                <span className="whitespace-nowrap">
                     {task.created_at ? new Date(task.created_at).toLocaleDateString('en-GB') : '--'}
                 </span>
-                {onDelete && (
-                    <button
-                        type="button"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            onDelete(task);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 p-1.5 text-slate-500 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all shrink-0 cursor-pointer"
-                        title={isSubtask ? 'Delete subtask' : 'Delete task'}
+
+                <div className="flex items-center gap-3 shrink-0">
+                    <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-extrabold whitespace-nowrap border ${isSubtask
+                                ? 'text-slate-300 bg-white/[0.05] border-white/[0.08]'
+                                : 'text-[#38BDF8] bg-[#38BDF8]/10 border-[#38BDF8]/20'
+                            }`}
+                        title="Duration in days"
                     >
-                        <Trash2 size={13} />
-                    </button>
-                )}
+                        {durationDays}d
+                    </span>
+
+                    {onDelete && (
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete(task);
+                            }}
+                            className="opacity-70 group-hover:opacity-100 p-1.5 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-lg transition-all shrink-0 cursor-pointer"
+                            title={isSubtask ? 'Delete subtask' : 'Delete task'}
+                        >
+                            <Trash2 size={14} />
+                        </button>
+                    )}
+                </div>
             </div>
         </div>
     );
 }, (prev, next) => {
     return (
         prev.task === next.task &&
+        prev.durationDays === next.durationDays &&
         prev.isExpanded === next.isExpanded &&
         prev.hasSubtasks === next.hasSubtasks &&
         prev.members === next.members &&

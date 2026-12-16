@@ -42,6 +42,7 @@ export interface Task {
     assignee_id?: string;
     team_id?: string; // 🌟 السطر السحري اللي كان ناقص عشان الفرونت إند يحس بالفريق
     progress: number;
+    estimated_hours?: number | null;
     created_at: string;
     updated_at?: string;
     subtasks?: Task[]; // لربط المهام الفرعية بالشاشة
@@ -80,7 +81,7 @@ export interface SpaceMember {
     id: string;
     space_id: string;
     user_id: string;
-    name?: string;  
+    name?: string;
     email?: string;
     role: 'owner' | 'admin' | 'manager' | 'member' | 'guest';
     created_at: string;

@@ -1,8 +1,26 @@
 'use client';
 
 import React from 'react';
-import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, Clock, CalendarRange, ListChecks } from 'lucide-react';
+import { TrendingUp, Target, AlertTriangle, CheckCircle2, Activity, CalendarDays, CalendarRange, ListChecks } from 'lucide-react';
 import { DashboardSkeleton } from '@/components/pmp/shared/PmpSkeleton';
+
+function resolveDays(t: any): number {
+    if (t?.is_milestone) return 0;
+    if (t?.start_date && t?.due_date) {
+        const s = new Date(t.start_date);
+        const e = new Date(t.due_date);
+        if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime())) {
+            s.setHours(0, 0, 0, 0);
+            e.setHours(0, 0, 0, 0);
+            return Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+        }
+    }
+    const hrs = Number(t?.estimated_hours);
+    if (!Number.isNaN(hrs) && hrs > 0) {
+        return Number((hrs / 8).toFixed(1));
+    }
+    return 1;
+}
 
 export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
     if (isLoading) {
@@ -21,6 +39,26 @@ export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
     const totalSubtasks = subtasks.length;
     const doneSubtasks = subtasks.filter((s: any) => s.status === 'Done').length;
     const subtaskCompletionRate = totalSubtasks > 0 ? Math.round((doneSubtasks / totalSubtasks) * 100) : 0;
+
+    const totalDurationDays = Number(
+        mainTasks
+            .reduce((acc: number, m: any) => {
+                const subs = subtasks.filter((s: any) => s.parent_task_id === m.id);
+                if (subs.length > 0) {
+                    const subSum = subs.reduce((sAcc: number, s: any) => sAcc + resolveDays(s), 0);
+                    if (subSum > 0) return acc + subSum;
+                }
+                return acc + resolveDays(m);
+            }, 0)
+            .toFixed(1)
+    );
+
+    const completedDurationDays = Number(
+        mainTasks
+            .filter((t: any) => t.status === 'Done')
+            .reduce((acc: number, m: any) => acc + resolveDays(m), 0)
+            .toFixed(1)
+    );
 
     const highPriority = mainTasks.filter((t: any) => t.priority === 'High').length;
     const mediumPriority = mainTasks.filter((t: any) => t.priority === 'Medium').length;
@@ -50,7 +88,7 @@ export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
     return (
         <div className="space-y-6 animate-fade-in-up pb-6">
             {/* KPI Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between hover:border-white/20 transition-all shadow-lg">
                     <div>
                         <p className="text-xs font-extrabold text-slate-400 uppercase tracking-widest mb-1">Total Tasks</p>
@@ -68,6 +106,17 @@ export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
                     </div>
                     <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
                         <CheckCircle2 size={26} strokeWidth={2.5} />
+                    </div>
+                </div>
+
+                <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] flex items-center justify-between hover:border-[#38BDF8]/30 transition-all shadow-lg">
+                    <div>
+                        <p className="text-xs font-extrabold text-[#38BDF8] uppercase tracking-widest mb-1">Total Duration</p>
+                        <h3 className="text-3xl font-black text-slate-100">{totalDurationDays}d</h3>
+                        <p className="text-[11px] text-slate-400 mt-1">{completedDurationDays}d in Done tasks</p>
+                    </div>
+                    <div className="w-14 h-14 rounded-2xl bg-[#38BDF8]/15 border border-[#38BDF8]/25 flex items-center justify-center text-[#38BDF8]">
+                        <CalendarDays size={26} strokeWidth={2.5} />
                     </div>
                 </div>
 
@@ -179,7 +228,7 @@ export default function MetricsView({ tasks = [], allTasks, isLoading }: any) {
             <div className="bg-[#111827] p-6 rounded-3xl border border-white/[0.08] shadow-lg">
                 <div className="flex items-center justify-between mb-5">
                     <div className="flex items-center gap-3">
-                        <Clock className="text-[#38BDF8]" size={20} />
+                        <CalendarDays className="text-[#38BDF8]" size={20} />
                         <h3 className="font-extrabold text-slate-100 text-lg">Schedule & Time Risks</h3>
                     </div>
                     <span className="px-3 py-1 bg-[#1E5A7A]/30 text-[#38BDF8] border border-[#38BDF8]/30 text-[11px] font-black rounded-lg uppercase tracking-wider">Live</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, ArrowLeft } from 'lucide-react';
+import { X, ArrowLeft, CalendarDays, Calculator } from 'lucide-react';
 import { Task } from '@/types/pmp.types';
 
 import TaskProperties from './TaskProperties';
@@ -25,8 +25,30 @@ interface Props {
     projects?: any[];
 }
 
+function computeDurationDays(item: Task, childTasks: Task[]): number {
+    if (item.is_milestone) return 0;
+
+    if (item.start_date && item.due_date) {
+        const start = new Date(item.start_date);
+        const end = new Date(item.due_date);
+        if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+            start.setHours(0, 0, 0, 0);
+            end.setHours(0, 0, 0, 0);
+            return Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+        }
+    }
+
+    if (childTasks.length > 0) {
+        const subTotal = childTasks.reduce((sum, s) => sum + computeDurationDays(s, []), 0);
+        if (subTotal > 0) return Number(subTotal.toFixed(1));
+    }
+
+    return 1;
+}
+
 export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks, project, projects }: Props) {
     const [activeTask, setActiveTask] = useState<Task | null>(task);
+    const [daysInput, setDaysInput] = useState<string>('1');
 
     useEffect(() => {
         setActiveTask(task);
@@ -40,6 +62,19 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
         }
     }, [allTasks, activeTask?.id]);
 
+    const currentItem = activeTask || task;
+    const subtasks = currentItem ? allTasks.filter(t => t.parent_task_id === currentItem.id) : [];
+
+    useEffect(() => {
+        if (!currentItem) return;
+        const existingHours = Number((currentItem as any).estimated_hours);
+        if (!Number.isNaN(existingHours) && (currentItem as any).estimated_hours !== null && (currentItem as any).estimated_hours !== undefined) {
+            setDaysInput(String(Number((existingHours / 8).toFixed(1))));
+        } else {
+            setDaysInput(String(computeDurationDays(currentItem, subtasks)));
+        }
+    }, [currentItem?.id, (currentItem as any)?.estimated_hours, currentItem?.start_date, currentItem?.due_date, currentItem?.is_milestone]);
+
     useEffect(() => {
         if (!isOpen) return;
         const handleEsc = (e: KeyboardEvent) => {
@@ -49,7 +84,6 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
         return () => window.removeEventListener('keydown', handleEsc);
     }, [isOpen, onClose]);
 
-    const currentItem = activeTask || task;
     if (!isOpen || !currentItem) return null;
 
     const isSubtask = Boolean(currentItem.parent_task_id);
@@ -59,7 +93,28 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
     const projectStartDate = currentProject?.start_date;
     const projectDueDate = currentProject?.due_date;
 
-    const subtasks = allTasks.filter(t => t.parent_task_id === currentItem.id);
+    const commitDurationDays = async (rawVal: string) => {
+        const trimmed = rawVal.trim();
+        const parsed = trimmed === '' ? computeDurationDays(currentItem, subtasks) : Number(trimmed);
+        if (Number.isNaN(parsed) || parsed < 0) {
+            const fallback = computeDurationDays(currentItem, subtasks);
+            setDaysInput(String(fallback));
+            return;
+        }
+        const normalizedDays = Number(parsed.toFixed(1));
+        const hoursVal = Number((normalizedDays * 8).toFixed(2));
+        setDaysInput(String(normalizedDays));
+        if (Number((currentItem as any).estimated_hours ?? NaN) !== hoursVal) {
+            await onUpdate(currentItem.id, 'estimated_hours', hoursVal);
+        }
+    };
+
+    const handleAutoCalculateDays = async () => {
+        const calculatedDays = computeDurationDays(currentItem, subtasks);
+        const hoursVal = Number((calculatedDays * 8).toFixed(2));
+        setDaysInput(String(calculatedDays));
+        await onUpdate(currentItem.id, 'estimated_hours', hoursVal);
+    };
 
     return (
         <div className="fixed inset-0 z-50 flex justify-end">
@@ -131,6 +186,45 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
                             projectDueDate={projectDueDate}
                         />
                     )}
+
+                    {/* Duration (Days) */}
+                    <div className="bg-[#131C2E]/70 p-4 rounded-2xl border border-white/[0.08] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <label
+                                htmlFor={`duration-days-${currentItem.id}`}
+                                className="flex items-center gap-1.5 text-[11px] font-black text-slate-400 uppercase tracking-wider"
+                            >
+                                <CalendarDays size={14} className="text-[#38BDF8]" />
+                                Duration (Days)
+                            </label>
+                            <button
+                                type="button"
+                                onClick={handleAutoCalculateDays}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-[#38BDF8] hover:text-[#7DD3FC] px-2 py-1 rounded-lg bg-[#38BDF8]/10 border border-[#38BDF8]/20 transition-colors cursor-pointer"
+                                title="Auto-calculate duration from dates or subtasks"
+                            >
+                                <Calculator size={12} />
+                                Auto Calculate
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                            <input
+                                id={`duration-days-${currentItem.id}`}
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                value={daysInput}
+                                onChange={(e) => setDaysInput(e.target.value)}
+                                onBlur={(e) => commitDurationDays(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') e.currentTarget.blur();
+                                }}
+                                className="w-full bg-[#0B0F1A] border border-white/[0.1] focus:border-[#38BDF8] rounded-xl px-3.5 py-2 text-sm font-bold text-slate-100 outline-none"
+                            />
+                            <span className="text-xs font-bold text-slate-400 shrink-0">days</span>
+                        </div>
+                    </div>
 
                     <TaskDescription
                         key={`desc-${currentItem.id}`}

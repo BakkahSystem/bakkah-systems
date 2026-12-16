@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import {
     Wallet,
     TrendingDown,
@@ -11,23 +11,18 @@ import {
     Check,
     Loader2,
     AlertCircle,
-    ChevronDown,
     RefreshCw,
 } from 'lucide-react';
 import DatePicker from '@/components/ui/DatePicker';
 import ConfirmModal from '@/components/ui/ConfirmModal';
 import { useProjectCost } from '@/hooks/pmp/useProjectCost';
+import { DarkSelect, DropdownOption } from './CostDarkSelect';
+import { CostCharts } from './CostCharts';
 
 interface CostViewProps {
     projectId: string;
     project?: any;
     onProjectUpdated?: () => void;
-}
-
-interface DropdownOption {
-    value: string;
-    label: string;
-    hint?: string;
 }
 
 const CURRENCIES: DropdownOption[] = [
@@ -49,80 +44,6 @@ const STATUSES: DropdownOption[] = [
     { value: 'paid', label: 'Paid' },
     { value: 'pending', label: 'Pending' },
 ];
-
-function DarkSelect({
-    value,
-    onChange,
-    options,
-    placeholder = 'Select...',
-}: {
-    value: string;
-    onChange: (val: string) => void;
-    options: DropdownOption[];
-    placeholder?: string;
-}) {
-    const [open, setOpen] = useState(false);
-    const ref = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (ref.current && !ref.current.contains(e.target as Node)) {
-                setOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
-
-    const selected = options.find((o) => o.value === value);
-
-    return (
-        <div ref={ref} className="relative">
-            <button
-                type="button"
-                onClick={() => setOpen((prev) => !prev)}
-                className={`w-full flex items-center justify-between gap-2 bg-[#0B0F1A] border rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all text-left cursor-pointer ${open
-                    ? 'border-[#38BDF8] ring-2 ring-[#38BDF8]/15 text-slate-100'
-                    : 'border-white/[0.08] hover:border-white/[0.16] text-slate-100'
-                    }`}
-            >
-                <span className={selected ? 'text-slate-100 truncate' : 'text-slate-500 truncate'}>
-                    {selected ? selected.label : placeholder}
-                </span>
-                <ChevronDown
-                    size={16}
-                    className={`text-slate-400 shrink-0 transition-transform duration-200 ${open ? 'rotate-180 text-[#38BDF8]' : ''
-                        }`}
-                />
-            </button>
-
-            {open && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-[#131C2E] border border-white/[0.12] rounded-2xl shadow-2xl shadow-black/70 py-1.5 z-40 max-h-60 overflow-y-auto animate-fade-in-up">
-                    {options.map((opt) => {
-                        const isSelected = opt.value === value;
-                        return (
-                            <button
-                                key={opt.value}
-                                type="button"
-                                onClick={() => {
-                                    onChange(opt.value);
-                                    setOpen(false);
-                                }}
-                                className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm transition-colors text-left cursor-pointer ${isSelected
-                                    ? 'bg-[#1E5A7A]/30 text-[#38BDF8] font-bold'
-                                    : 'text-slate-200 hover:bg-white/[0.05] font-medium'
-                                    }`}
-                            >
-                                <span className="truncate">{opt.label}</span>
-                                {isSelected && <Check size={15} className="text-[#38BDF8] shrink-0" />}
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-        </div>
-    );
-}
 
 export default function CostView({ projectId, project, onProjectUpdated }: CostViewProps) {
     const c = useProjectCost({
@@ -186,8 +107,9 @@ export default function CostView({ projectId, project, onProjectUpdated }: CostV
                             </div>
                         </div>
                         <p
-                            className={`text-2xl font-black tabular-nums ${c.remaining < 0 ? 'text-rose-400' : 'text-emerald-400'
-                                }`}
+                            className={`text-2xl font-black tabular-nums ${
+                                c.remaining < 0 ? 'text-rose-400' : 'text-emerald-400'
+                            }`}
                         >
                             {c.formatMoney(c.remaining)}
                         </p>
@@ -201,28 +123,40 @@ export default function CostView({ projectId, project, onProjectUpdated }: CostV
                             </div>
                         </div>
                         <p
-                            className={`text-2xl font-black tabular-nums ${c.isOverBudget ? 'text-rose-400' : 'text-slate-100'
-                                }`}
+                            className={`text-2xl font-black tabular-nums ${
+                                c.isOverBudget ? 'text-rose-400' : 'text-slate-100'
+                            }`}
                         >
                             {c.spentPct}%
                         </p>
                         <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden mt-3">
                             <div
-                                className={`h-full rounded-full transition-all duration-500 ${c.isOverBudget
-                                    ? 'bg-rose-500'
-                                    : c.spentPct >= 80
-                                        ? 'bg-amber-400'
-                                        : 'bg-gradient-to-r from-[#1E5A7A] to-[#38BDF8]'
-                                    }`}
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                    c.isOverBudget
+                                        ? 'bg-rose-500'
+                                        : c.spentPct >= 80
+                                            ? 'bg-amber-400'
+                                            : 'bg-gradient-to-r from-[#1E5A7A] to-[#38BDF8]'
+                                }`}
                                 style={{ width: `${Math.min(c.spentPct, 100)}%` }}
                             />
                         </div>
                     </div>
                 </div>
 
+                {/* Pie Charts */}
+                <CostCharts
+                    expenses={c.expenses}
+                    categories={CATEGORIES}
+                    totalSpent={c.totalSpent}
+                    budget={c.budget}
+                    spentPct={c.spentPct}
+                    isOverBudget={c.isOverBudget}
+                    formatMoney={c.formatMoney}
+                />
+
                 {/* Budget Settings + Add Expense */}
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                    {/* Budget Form */}
                     <form
                         onSubmit={c.handleSaveBudget}
                         className="lg:col-span-4 bg-[#111827] p-6 rounded-3xl border border-white/[0.07] space-y-4"
@@ -269,7 +203,6 @@ export default function CostView({ projectId, project, onProjectUpdated }: CostV
                         </button>
                     </form>
 
-                    {/* Add Expense Form */}
                     <form
                         onSubmit={c.handleAddExpense}
                         className="lg:col-span-8 bg-[#111827] p-6 rounded-3xl border border-white/[0.07] space-y-4"
@@ -407,10 +340,11 @@ export default function CostView({ projectId, project, onProjectUpdated }: CostV
                                                         disabled={isToggling}
                                                         onClick={() => c.handleToggleExpenseStatus(exp)}
                                                         title={`Click to mark as ${nextLabel}`}
-                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase transition-all cursor-pointer disabled:opacity-50 ${isPaid
-                                                            ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30'
-                                                            : 'bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border border-amber-500/30'
-                                                            }`}
+                                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase transition-all cursor-pointer disabled:opacity-50 ${
+                                                            isPaid
+                                                                ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30'
+                                                                : 'bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 border border-amber-500/30'
+                                                        }`}
                                                     >
                                                         {isToggling ? (
                                                             <Loader2 size={11} className="animate-spin" />

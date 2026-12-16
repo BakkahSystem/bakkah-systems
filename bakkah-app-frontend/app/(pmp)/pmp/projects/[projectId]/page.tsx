@@ -121,6 +121,7 @@ export default function ProjectPage() {
             case 'table':
                 return (
                     <TableView
+                        projectId={p.project?.id}
                         tasks={p.mainTasks}
                         allTasks={p.tasks}
                         isLoading={p.isLoadingData}
@@ -131,6 +132,7 @@ export default function ProjectPage() {
                         isCreating={p.isCreatingTask}
                         onTaskClick={p.setSelectedTask}
                         statuses={p.project?.statuses || ['To Do', 'In Progress', 'Done']}
+                        onRefresh={p.fetchData}
                     />
                 );
             case 'kanban':
