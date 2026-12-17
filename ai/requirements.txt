@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+openpyxl
+pydantic
+openai
+python-dotenv
+pytest
+python-multipart
+httpx
+resend
+tzdata
