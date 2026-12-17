@@ -8,15 +8,15 @@ the user's message and returns a MeetingDraftResponse:
     needs_clarification  -> something is missing or must be fixed: a friendly
                             question in the user's language (never an "error")
 
-It never invents a date, time, link or target: it asks for them. A past date,
-a bad link or a duration that is too long are questions too ("That time has
-already passed. What date and time...?"). The unusable value is removed from
-the returned draft so the user's answer replaces it.
+It never invents a date, time, link or target: it asks for them. Partial values
+(e.g. a date without time, a time without date, or a target name without type)
+are remembered in `draft.pending` and automatically combined once the user
+answers the follow-up question.
 """
 import ipaddress
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -30,7 +30,10 @@ from app.meetings.schemas import (
     MeetingDraftRequest,
     MeetingDraftResponse,
     MeetingSendRequest,
+    MeetingTarget,
+    PendingDetails,
     Recipient,
+    TargetType,
 )
 
 FAR_AHEAD_DAYS = 180
@@ -45,6 +48,18 @@ _MESSAGES = {
         "en": "What date and time should the meeting be?",
         "ar": "ما هو تاريخ ووقت الاجتماع؟",
     },
+    "ask_time_for_date": {
+        "en": "What time should the meeting be on {date}?",
+        "ar": "في أي ساعة يجب عقد الاجتماع يوم {date}؟",
+    },
+    "ask_am_pm_for_date": {
+        "en": "Should the meeting on {date} be at {hint} AM or {hint} PM?",
+        "ar": "هل الاجتماع يوم {date} الساعة {hint} صباحًا أم مساءً؟",
+    },
+    "ask_date_for_time": {
+        "en": "Which date should the meeting be at {time}?",
+        "ar": "في أي يوم يجب عقد الاجتماع الساعة {time}؟",
+    },
     "ask_link": {
         "en": "What is the meeting link?",
         "ar": "ما هو رابط الاجتماع؟",
@@ -56,6 +71,18 @@ _MESSAGES = {
     "ask_target_type": {
         "en": "Is this meeting for a task or for a project?",
         "ar": "هل الاجتماع لمهمة أم لمشروع؟",
+    },
+    "ask_target_type_for_ref": {
+        "en": 'Is "{refs}" a task or a project?',
+        "ar": 'هل "{refs}" مهمة أم مشروع؟',
+    },
+    "ask_task_name": {
+        "en": "Which task is this meeting for?",
+        "ar": "لأي مهمة هذا الاجتماع؟",
+    },
+    "ask_project_name": {
+        "en": "Which project is this meeting for?",
+        "ar": "لأي مشروع هذا الاجتماع؟",
     },
     "DATE_IN_PAST": {
         "en": "That time has already passed. What date and time should the meeting be?",
@@ -127,7 +154,7 @@ def _msg(key: str, lang: Language, **kwargs) -> str:
 # Text helpers
 # --------------------------------------------------------------------------
 
-_BIDI_OVERRIDES = re.compile("[‪-‮⁦-⁩]")
+_BIDI_OVERRIDES = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _CONTROL_ALL = re.compile(r"[\x00-\x1f\x7f]")
 _CONTROL_KEEP_NEWLINE = re.compile(r"[\x00-\x09\x0b-\x1f\x7f]")
 _URL = re.compile(r"https?://\S+", re.I)
@@ -157,7 +184,7 @@ def detect_language(text: str) -> Language:
     letters = [c for c in _URL.sub(" ", text) if c.isalpha()]
     if not letters:
         return Language.EN
-    arabic = sum("؀" <= c <= "ۿ" or "ݐ" <= c <= "ݿ" for c in letters)
+    arabic = sum("\u0600" <= c <= "\u06ff" or "\u0750" <= c <= "\u077f" for c in letters)
     return Language.AR if arabic / len(letters) >= 0.3 else Language.EN
 
 
@@ -196,6 +223,37 @@ def check_meeting_link(url: str) -> tuple[bool, bool]:
     if not ip.is_global:
         return False, False
     return True, True
+
+
+# --------------------------------------------------------------------------
+# Pending partial-value helpers
+# --------------------------------------------------------------------------
+
+def _combine_date_and_time(date_str: str, time_str: str, tz: ZoneInfo) -> datetime | None:
+    try:
+        d = date.fromisoformat(date_str)
+        hh, mm = map(int, time_str.split(":"))
+        return datetime.combine(d, time(hh, mm), tzinfo=tz)
+    except (ValueError, TypeError):
+        return None
+
+
+def _merge_pending(
+    prev: PendingDetails | None,
+    new: PendingDetails | None,
+) -> PendingDetails | None:
+    if prev is None and new is None:
+        return None
+    merged = prev.model_dump() if prev else {}
+    if new is not None:
+        new_data = new.model_dump(exclude_none=True, exclude_unset=True)
+        if not new_data.get("target_references"):
+            new_data.pop("target_references", None)
+        merged.update(new_data)
+        if new.time is not None:
+            merged["time_hint"] = None
+    result = PendingDetails.model_validate(merged)
+    return None if result.is_empty() else result
 
 
 # --------------------------------------------------------------------------
@@ -241,6 +299,7 @@ def validate_draft(
     lang = draft.language
     warnings: list[Issue] = []
     questions: list[ClarificationQuestion] = []
+    pending = draft.pending.model_copy(deep=True) if draft.pending else PendingDetails()
 
     # --- timezone -------------------------------------------------------
     tz_name, tz, bad_tz = _resolve_timezone(user_timezone, draft.timezone, settings)
@@ -258,24 +317,83 @@ def validate_draft(
             code="TITLE_MISSING", field="title", message=_msg("TITLE_MISSING", lang),
         ))
 
-    # --- target ---------------------------------------------------------
-    target = draft.target
+    # --- target(s) ------------------------------------------------------
+    raw_targets: list[MeetingTarget] = []
+    for item in ([draft.target] if draft.target else []) + list(draft.targets):
+        if item not in raw_targets:
+            raw_targets.append(item)
+
+    # Combine partial pending target (e.g. name in turn 1 + type in turn 2)
+    if not raw_targets and pending.target_type and pending.target_references:
+        raw_targets = [
+            MeetingTarget(type=pending.target_type, reference=ref)
+            for ref in pending.target_references
+        ]
+        pending.target_type = None
+        pending.target_references = []
+
     if context is not None:
-        if target is None:
-            target = context
-        elif target.type != context.type:
-            questions.append(_ask("target", "TARGET_TYPE_MISMATCH", "ask_target_type", lang))
-        elif not target.id and context.id:
-            target = target.model_copy(update={"id": context.id})
-    if target is None:
-        questions.append(_ask("target", "MISSING_TARGET", "ask_target", lang))
+        if not raw_targets:
+            if pending.target_references:
+                # User named something explicitly without type: ask instead of guessing context
+                pass
+            elif pending.target_type is not None and pending.target_type != context.type:
+                questions.append(_ask("target", "TARGET_TYPE_MISMATCH", "ask_target_type", lang))
+                pending.target_type = None
+            else:
+                raw_targets = [context]
+                pending.target_type = None
+        elif len(raw_targets) == 1:
+            t0 = raw_targets[0]
+            if t0.type != context.type:
+                questions.append(_ask("target", "TARGET_TYPE_MISMATCH", "ask_target_type", lang))
+            elif not t0.id and context.id:
+                raw_targets[0] = t0.model_copy(update={"id": context.id})
+
+    target = raw_targets[0] if raw_targets else None
+    if target is not None:
+        pending.target_type = None
+        pending.target_references = []
+    elif not any(q.field == "target" for q in questions):
+        if pending.target_references:
+            refs_display = ", ".join(pending.target_references)
+            questions.append(_ask(
+                "target", "MISSING_TARGET", "ask_target_type_for_ref", lang, refs=refs_display
+            ))
+        elif pending.target_type == TargetType.TASK:
+            questions.append(_ask("target", "MISSING_TARGET", "ask_task_name", lang))
+        elif pending.target_type == TargetType.PROJECT:
+            questions.append(_ask("target", "MISSING_TARGET", "ask_project_name", lang))
+        else:
+            questions.append(_ask("target", "MISSING_TARGET", "ask_target", lang))
 
     # --- start ----------------------------------------------------------
     start = draft.start_at
+    if start is None and pending.date and pending.time:
+        start = _combine_date_and_time(pending.date, pending.time, tz)
+
     if start is None:
-        questions.append(_ask("date", "MISSING_DATE", "ask_date", lang))
+        if pending.date and pending.time_hint:
+            questions.append(_ask(
+                "date", "MISSING_DATE", "ask_am_pm_for_date", lang,
+                date=pending.date, hint=pending.time_hint,
+            ))
+        elif pending.date:
+            questions.append(_ask(
+                "date", "MISSING_DATE", "ask_time_for_date", lang, date=pending.date
+            ))
+        elif pending.time:
+            questions.append(_ask(
+                "date", "MISSING_DATE", "ask_date_for_time", lang, time=pending.time
+            ))
+        else:
+            questions.append(_ask("date", "MISSING_DATE", "ask_date", lang))
     else:
         start = start.astimezone(tz)
+        # Date/time is complete (either valid or rejected as past); clear pending date/time
+        pending.date = None
+        pending.time = None
+        pending.time_hint = None
         if start <= now:
             questions.append(_ask("date", "DATE_IN_PAST", "DATE_IN_PAST", lang))
             start = None  # unusable: the user's answer replaces it
@@ -327,6 +445,7 @@ def validate_draft(
                 code="LINK_IP_HOST", field="meeting_link", message=_msg("LINK_IP_HOST", lang)))
 
     # --- result ---------------------------------------------------------
+    normalized_pending = None if pending.is_empty() else pending
     normalized = MeetingDraft(
         title=title,
         description=description,
@@ -336,6 +455,8 @@ def validate_draft(
         timezone=tz_name,
         meeting_link=link,
         target=target,
+        targets=raw_targets,
+        pending=normalized_pending,
         language=lang,
     )
 
@@ -350,9 +471,63 @@ def validate_draft(
 # --------------------------------------------------------------------------
 
 def merge_drafts(previous: MeetingDraft | None, new: MeetingDraft) -> MeetingDraft:
-    """Fields the new draft really provides replace the previous ones."""
+    """
+    Merge a new partial draft onto the previous draft without losing fields
+    or partial pending values across turns.
+    """
     data = previous.model_dump() if previous else {}
-    data.update(new.model_dump(exclude_none=True, exclude_unset=True))
+    updates = new.model_dump(exclude_none=True, exclude_unset=True)
+    updates.pop("pending", None)
+
+    if "target" in updates and "targets" not in updates:
+        data.pop("targets", None)
+    if "targets" in updates and "target" not in updates:
+        data["target"] = updates["targets"][0] if updates["targets"] else None
+
+    merged_pending = _merge_pending(
+        previous.pending if previous else None,
+        new.pending,
+    )
+
+    # If editing an existing start_at with only a new date or only a new time
+    if (
+        previous is not None
+        and previous.start_at is not None
+        and "start_at" not in updates
+        and new.pending is not None
+        and (new.pending.date or new.pending.time)
+    ):
+        prev_start = previous.start_at
+        new_d = date.fromisoformat(new.pending.date) if new.pending.date else prev_start.date()
+        if new.pending.time:
+            hh, mm = map(int, new.pending.time.split(":"))
+            new_t = time(hh, mm)
+        else:
+            new_t = prev_start.timetz().replace(tzinfo=None)
+        updates["start_at"] = datetime.combine(new_d, new_t, tzinfo=prev_start.tzinfo)
+        if merged_pending is not None:
+            merged_pending.date = None
+            merged_pending.time = None
+            merged_pending.time_hint = None
+
+    # Clear resolved pending parts when full values arrive
+    if merged_pending is not None:
+        if "start_at" in updates:
+            merged_pending.date = None
+            merged_pending.time = None
+            merged_pending.time_hint = None
+        if "target" in updates or "targets" in updates:
+            merged_pending.target_type = None
+            merged_pending.target_references = []
+        if merged_pending.is_empty():
+            merged_pending = None
+
+    # Avoid stale end_at conflicts when start_at or duration_minutes changes
+    if ("start_at" in updates or "duration_minutes" in updates) and "end_at" not in updates:
+        data["end_at"] = None
+
+    data.update(updates)
+    data["pending"] = merged_pending.model_dump() if merged_pending else None
     return MeetingDraft.model_validate(data)
 
 

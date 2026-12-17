@@ -18,6 +18,8 @@ CONTRACT_VERSION = "1.0"
 
 _EMAIL_RE = re.compile(r"^[^@\s<>\",;]+@[^@\s<>\",;]+\.[^@\s<>\",;]+$")
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_TIME_24H_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 # --------------------------------------------------------------------------
@@ -102,6 +104,63 @@ class MeetingTarget(BaseModel):
         return self
 
 
+class PendingDetails(BaseModel):
+    """
+    Partial details remembered across multi-turn clarifications until complete.
+    Always None on a ready draft; Frontend/Backend just pass `draft` back as
+    `previous_draft` verbatim.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    date: Optional[str] = None       # YYYY-MM-DD (known date waiting for time)
+    time: Optional[str] = None       # HH:MM 24h (known time waiting for date)
+    time_hint: Optional[str] = Field(default=None, max_length=50)  # e.g. "6" (waiting for AM/PM)
+    target_type: Optional[TargetType] = None                       # known type waiting for name
+    target_references: list[str] = Field(default_factory=list)     # known name(s) waiting for type
+
+    @field_validator("date")
+    @classmethod
+    def _valid_date(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        if not _ISO_DATE_RE.match(value):
+            raise ValueError(f"pending.date must be YYYY-MM-DD, got {value!r}")
+        return value
+
+    @field_validator("time")
+    @classmethod
+    def _valid_time(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            return None
+        if not _TIME_24H_RE.match(value):
+            raise ValueError(f"pending.time must be HH:MM (24h), got {value!r}")
+        return value
+
+    @field_validator("time_hint")
+    @classmethod
+    def _strip_hint(cls, value):
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    def is_empty(self) -> bool:
+        return not any((
+            self.date,
+            self.time,
+            self.time_hint,
+            self.target_type,
+            self.target_references,
+        ))
+
+
 # --------------------------------------------------------------------------
 # POST /api/v1/meetings/draft
 # --------------------------------------------------------------------------
@@ -119,6 +178,8 @@ class MeetingDraft(BaseModel):
     timezone: Optional[str] = None       # IANA name, e.g. Africa/Cairo
     meeting_link: Optional[str] = Field(default=None, max_length=2000)
     target: Optional[MeetingTarget] = None
+    targets: list[MeetingTarget] = Field(default_factory=list)
+    pending: Optional[PendingDetails] = None
     language: Language = Language.EN     # language of the user's request
 
     @field_validator("title", "description", "meeting_link")
