@@ -17,7 +17,7 @@ from app.modules.pmp.routers import (
 # Admin & Public Routers
 from app.modules.admin.routers import contacts as admin_contacts_router
 from app.modules.public.routers import contacts as public_contacts_router
-
+from app.modules.pmp.routers import meetings as pmp_meetings_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -73,6 +73,8 @@ app.include_router(public_contacts_router.router, prefix="/api")
 # 4. Tools Routes (مسارات الأدوات)
 # ==========================================
 app.include_router(pdf_router, prefix="/api")
+
+app.include_router(pmp_meetings_router.router, prefix="/api")
 
 
 @app.get("/")

@@ -103,10 +103,13 @@ def generate_member_dashboard(
     # Filter tasks by team AND member
 
     member_tasks = [
-        task for task in tasks
-        if task.get("team_id") == team_id
-        and task.get("assignee_id") == member_id
-    ]
+    task for task in tasks
+    if (
+        task.get("assignee_id") == member_id
+        or member_id in (task.get("assignee_ids") or [])
+    )
+    and (task.get("team_id") in (None, team_id))
+    ]   
 
     metrics = member.get("metrics") or {}
 

@@ -74,32 +74,34 @@ def _temporary_sys_path(path: Path):
 
 
 def _apply_ai_env_bridge() -> None:
-    """Bridge OpenRouter settings to NVIDIA_* env vars expected by mapping_agent."""
-    openrouter_key = (
-        getattr(settings, "OPENROUTER_API_KEY", None)
+    """Bridge Groq (preferred) or OpenRouter settings to NVIDIA_* env vars expected by mapping_agent."""
+    api_key = (
+        getattr(settings, "GROQ_API_KEY", None)
+        or os.getenv("GROQ_API_KEY")
+        or getattr(settings, "OPENROUTER_API_KEY", None)
         or os.getenv("OPENROUTER_API_KEY")
         or ""
     ).strip()
-    openrouter_url = (
-        getattr(settings, "OPENROUTER_BASE_URL", None)
-        or os.getenv("OPENROUTER_BASE_URL")
-        or "https://openrouter.ai/api/v1"
+    base_url = (
+        getattr(settings, "GROQ_BASE_URL", None)
+        or os.getenv("GROQ_BASE_URL")
+        or getattr(settings, "OPENROUTER_BASE_URL", None)
+        or "https://api.groq.com/openai/v1"
     ).strip()
-    openrouter_model = (
-        getattr(settings, "OPENROUTER_MODEL", None)
-        or getattr(settings, "OPENROUTER_DEFAULT_MODEL", None)
-        or os.getenv("OPENROUTER_MODEL")
+    model_name = (
+        getattr(settings, "GROQ_MODEL", None)
+        or getattr(settings, "GROQ_DEFAULT_MODEL", None)
+        or os.getenv("GROQ_MODEL")
+        or getattr(settings, "OPENROUTER_MODEL", None)
         or ""
     ).strip()
 
-    if not (os.getenv("NVIDIA_API_KEY") or "").strip() and openrouter_key:
-        os.environ["NVIDIA_API_KEY"] = openrouter_key
-
-    if not (os.getenv("NVIDIA_BASE_URL") or "").strip() and openrouter_url:
-        os.environ["NVIDIA_BASE_URL"] = openrouter_url
-
-    if not (os.getenv("NVIDIA_MODEL") or "").strip() and openrouter_model:
-        os.environ["NVIDIA_MODEL"] = openrouter_model
+    if api_key and not (os.getenv("NVIDIA_API_KEY") or "").strip():
+        os.environ["NVIDIA_API_KEY"] = api_key
+    if base_url and not (os.getenv("NVIDIA_BASE_URL") or "").strip():
+        os.environ["NVIDIA_BASE_URL"] = base_url
+    if model_name and not (os.getenv("NVIDIA_MODEL") or "").strip():
+        os.environ["NVIDIA_MODEL"] = model_name
 
 
 def _load_local_extraction_service() -> tuple[Any, Any]:

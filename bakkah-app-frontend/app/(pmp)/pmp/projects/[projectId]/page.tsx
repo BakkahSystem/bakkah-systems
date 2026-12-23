@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange } from 'lucide-react';
+import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange, MailPlus } from 'lucide-react';
 import { useProjectPage, ProjectViewType } from '@/hooks/pmp/useProjectPage';
 import { supabase } from '@/lib/supabase';
+import { MeetingTargetInput } from '@/types/meetings.types';
 import CalendarView from '@/components/pmp/project/CalendarView';
 import TableView, { getStatusUI } from '@/components/pmp/project/TableView';
 import KanbanView from '@/components/pmp/project/KanbanView';
@@ -12,6 +13,7 @@ import GanttView from '@/components/pmp/project/GanttView';
 import CostView from '@/components/pmp/project/CostView';
 import AiHealthDashboard from '@/components/pmp/ai-health/AiHealthDashboard';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
+import MeetingInviteModal from '@/components/pmp/meetings/MeetingInviteModal';
 import DatePicker from '@/components/ui/DatePicker';
 
 export default function ProjectPage() {
@@ -20,6 +22,9 @@ export default function ProjectPage() {
     const [spaceMemberRole, setSpaceMemberRole] = useState<string | null>(null);
     const [spaceOwnerId, setSpaceOwnerId] = useState<string | null>(null);
     const [isRoleResolved, setIsRoleResolved] = useState<boolean>(false);
+
+    const [isInviteOpen, setIsInviteOpen] = useState<boolean>(false);
+    const [inviteContext, setInviteContext] = useState<MeetingTargetInput | null>(null);
 
     useEffect(() => {
         let active = true;
@@ -115,6 +120,21 @@ export default function ProjectPage() {
     const dueDateValue = p.project?.due_date
         ? new Date(p.project.due_date).toISOString().split('T')[0]
         : '';
+
+    const openProjectInvite = () => {
+        if (!p.project?.id) return;
+        setInviteContext({
+            type: 'project',
+            id: String(p.project.id),
+            reference: p.project.name || null,
+        });
+        setIsInviteOpen(true);
+    };
+
+    const openTaskInvite = (payload: { type: 'task'; id: string; reference: string }) => {
+        setInviteContext(payload);
+        setIsInviteOpen(true);
+    };
 
     const renderActiveView = () => {
         switch (p.activeView) {
@@ -216,6 +236,16 @@ export default function ProjectPage() {
                                 {p.project ? p.project.name : 'Loading...'}
                             </h1>
                             {p.project && getStatusUI(p.dynamicProjectStatus)}
+                            {p.project && (
+                                <button
+                                    type="button"
+                                    onClick={openProjectInvite}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#38BDF8] bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/25 transition-colors cursor-pointer"
+                                >
+                                    <MailPlus size={14} />
+                                    <span>Invite Meeting</span>
+                                </button>
+                            )}
                         </div>
                         <p className="text-slate-400 font-medium text-sm max-w-2xl leading-relaxed mb-5">
                             Manage your tasks, track progress, and collaborate seamlessly.
@@ -301,6 +331,13 @@ export default function ProjectPage() {
                 allTasks={p.tasks}
                 refreshTasks={p.fetchData}
                 project={p.project}
+                onInviteTask={openTaskInvite}
+            />
+
+            <MeetingInviteModal
+                isOpen={isInviteOpen}
+                onClose={() => setIsInviteOpen(false)}
+                context={inviteContext}
             />
 
             {/* Blocked Warning Modal */}

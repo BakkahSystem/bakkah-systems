@@ -1,6 +1,6 @@
 
-from typing import Literal
-from pydantic import BaseModel, ConfigDict
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 # ==================================================
@@ -85,9 +85,26 @@ class MilestonesAnalysis(StrictModel):
 
 
 class BudgetAnalysis(StrictModel):
-
     insights: list[str]
     recommendations: list[str]
+
+    @field_validator("recommendations", mode="before")
+    @classmethod
+    def _normalize_budget_recommendations(cls, value):
+        if not isinstance(value, list):
+            return value
+        normalized = []
+        for item in value:
+            if isinstance(item, dict):
+                title = str(item.get("title") or "").strip()
+                desc = str(item.get("description") or "").strip()
+                if title and desc:
+                    normalized.append(f"{title}: {desc}")
+                else:
+                    normalized.append(title or desc or str(item))
+            else:
+                normalized.append(item)
+        return normalized
 
 
 class TeamAnalysis(StrictModel):

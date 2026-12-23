@@ -3,7 +3,6 @@ import importlib.util
 import json
 import os
 import sys
-import time
 import types
 from collections import Counter
 from pathlib import Path
@@ -87,7 +86,7 @@ generate_ai_team_dashboard = getattr(_team_mod, "generate_ai_team_dashboard", No
 
 
 _DASHBOARD_CACHE: Dict[Tuple[str, str, Optional[str], Optional[str]], Dict[str, Any]] = {}
-_LAST_ENV_SIGNATURE: Optional[Tuple[Optional[str], Optional[str], Optional[str]]] = None
+_LAST_ENV_SIGNATURE: Optional[Tuple[Optional[str], ...]] = None
 
 COMPLETED_STATUS = "done"
 STANDARD_STATUS_BUCKETS = {"done", "in progress", "in_progress", "to do", "todo"}
@@ -116,22 +115,61 @@ def invalidate_project_dashboard_cache(project_id: str) -> None:
 def sync_ai_env_from_settings() -> None:
     global _LAST_ENV_SIGNATURE
 
-    api_key = getattr(settings, "OPENROUTER_API_KEY", None)
-    base_url = getattr(settings, "OPENROUTER_BASE_URL", None)
-    model_val = getattr(settings, "OPENROUTER_MODEL", None) or getattr(
-        settings, "OPENROUTER_DEFAULT_MODEL", None
+    groq_key = getattr(settings, "GROQ_API_KEY", None) or os.getenv("GROQ_API_KEY")
+    groq_url = getattr(settings, "GROQ_BASE_URL", None) or os.getenv("GROQ_BASE_URL")
+    groq_model = (
+        getattr(settings, "GROQ_MODEL", None)
+        or getattr(settings, "GROQ_DEFAULT_MODEL", None)
+        or os.getenv("GROQ_MODEL")
     )
 
-    signature = (api_key, base_url, model_val)
+    openrouter_key = getattr(settings, "OPENROUTER_API_KEY", None) or os.getenv("OPENROUTER_API_KEY")
+    openrouter_url = getattr(settings, "OPENROUTER_BASE_URL", None) or os.getenv("OPENROUTER_BASE_URL")
+    openrouter_model = (
+        getattr(settings, "OPENROUTER_MODEL", None)
+        or getattr(settings, "OPENROUTER_DEFAULT_MODEL", None)
+        or os.getenv("OPENROUTER_MODEL")
+    )
+
+    api_key = groq_key or openrouter_key
+    base_url = groq_url or openrouter_url or ("https://api.groq.com/openai/v1" if groq_key else None)
+    model_val = groq_model or openrouter_model
+
+    signature = (
+        groq_key,
+        groq_url,
+        groq_model,
+        openrouter_key,
+        openrouter_url,
+        openrouter_model,
+        api_key,
+        base_url,
+        model_val,
+    )
     if signature == _LAST_ENV_SIGNATURE:
         return
 
+    if groq_key:
+        os.environ["GROQ_API_KEY"] = groq_key
+    if groq_url:
+        os.environ["GROQ_BASE_URL"] = groq_url
+    if groq_model:
+        os.environ["GROQ_MODEL"] = groq_model
+
+    if openrouter_key:
+        os.environ["OPENROUTER_API_KEY"] = openrouter_key
+    if openrouter_url:
+        os.environ["OPENROUTER_BASE_URL"] = openrouter_url
+    if openrouter_model:
+        os.environ["OPENROUTER_MODEL"] = openrouter_model
+
+    # Bridge generic/OpenAI-compatible vars for downstream agents
     if api_key:
-        os.environ["OPENROUTER_API_KEY"] = api_key
+        os.environ["OPENAI_API_KEY"] = api_key
     if base_url:
-        os.environ["OPENROUTER_BASE_URL"] = base_url
+        os.environ["OPENAI_BASE_URL"] = base_url
     if model_val:
-        os.environ["OPENROUTER_MODEL"] = model_val
+        os.environ["OPENAI_MODEL"] = model_val
 
     if callable(get_ai_llm_client):
         try:
@@ -299,16 +337,28 @@ def generate_scoped_ai_summary(
     fallback_summary: str,
 ) -> Tuple[str, str]:
     sync_ai_env_from_settings()
-    api_key = getattr(settings, "OPENROUTER_API_KEY", None)
+
+    api_key = (
+        getattr(settings, "GROQ_API_KEY", None)
+        or os.getenv("GROQ_API_KEY")
+        or getattr(settings, "OPENROUTER_API_KEY", None)
+    )
     if not api_key:
         return fallback_summary, "fallback"
 
     model_name = (
-        getattr(settings, "OPENROUTER_MODEL", None)
-        or getattr(settings, "OPENROUTER_DEFAULT_MODEL", None)
-        or "nvidia/nemotron-3-ultra-550b-a55b:free"
+        getattr(settings, "GROQ_MODEL", None)
+        or getattr(settings, "GROQ_DEFAULT_MODEL", None)
+        or os.getenv("GROQ_MODEL")
+        or getattr(settings, "OPENROUTER_MODEL", None)
+        or "openai/gpt-oss-120b"
     )
-    base_url = getattr(settings, "OPENROUTER_BASE_URL", None) or "[https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)"
+    base_url = (
+        getattr(settings, "GROQ_BASE_URL", None)
+        or os.getenv("GROQ_BASE_URL")
+        or "[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)"
+    ).strip()
+
     endpoint = (
         base_url
         if base_url.endswith("/chat/completions")
@@ -318,8 +368,7 @@ def generate_scoped_ai_summary(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": getattr(settings, "OPENROUTER_SITE_URL", "http://localhost:3000"),
-        "X-Title": getattr(settings, "OPENROUTER_APP_NAME", "Bakkah Systems PMP AI"),
+        "User-Agent": "curl/8.0",
     }
 
     prompt_payload = {
@@ -332,7 +381,7 @@ def generate_scoped_ai_summary(
     }
 
     try:
-        with httpx.Client(timeout=18.0) as client:
+        with httpx.Client(timeout=30.0) as client:
             resp = client.post(
                 endpoint,
                 headers=headers,
@@ -356,8 +405,9 @@ def generate_scoped_ai_summary(
             if content:
                 return content, "available"
     except Exception as exc:
-        print(f"[AI Health Summary Warning] OpenRouter fallback triggered: {exc}")
+        print(f"[AI Health Summary Warning] LLM fallback triggered: {exc}")
 
+    
     return fallback_summary, "fallback"
 
 

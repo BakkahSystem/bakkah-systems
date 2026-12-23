@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { X, ArrowLeft, CalendarDays, Calculator } from 'lucide-react';
+import { X, ArrowLeft, CalendarDays, Calculator, MailPlus } from 'lucide-react';
 import { Task } from '@/types/pmp.types';
 
 import TaskProperties from './TaskProperties';
@@ -23,6 +23,7 @@ interface Props {
     refreshTasks: () => void;
     project?: any;
     projects?: any[];
+    onInviteTask?: (payload: { type: 'task'; id: string; reference: string }) => void;
 }
 
 function computeDurationDays(item: Task, childTasks: Task[]): number {
@@ -46,7 +47,19 @@ function computeDurationDays(item: Task, childTasks: Task[]): number {
     return 1;
 }
 
-export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, onDelete, statuses, allTasks, refreshTasks, project, projects }: Props) {
+export default function TaskDetailsSidebar({
+    task,
+    isOpen,
+    onClose,
+    onUpdate,
+    onDelete,
+    statuses,
+    allTasks,
+    refreshTasks,
+    project,
+    projects,
+    onInviteTask,
+}: Props) {
     const [activeTask, setActiveTask] = useState<Task | null>(task);
     const [daysInput, setDaysInput] = useState<string>('1');
 
@@ -139,13 +152,32 @@ export default function TaskDetailsSidebar({ task, isOpen, onClose, onUpdate, on
                             {isSubtask ? 'Subtask Details' : 'Task / Phase Details'}
                         </h2>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-xl transition-colors cursor-pointer"
-                    >
-                        <X size={18} strokeWidth={2.5} />
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {onInviteTask && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    onInviteTask({
+                                        type: 'task',
+                                        id: currentItem.id,
+                                        reference: currentItem.title,
+                                    })
+                                }
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold text-[#38BDF8] bg-[#38BDF8]/10 hover:bg-[#38BDF8]/20 border border-[#38BDF8]/25 rounded-xl transition-colors cursor-pointer"
+                                title="Invite task members to a meeting"
+                            >
+                                <MailPlus size={13} />
+                                <span>Invite</span>
+                            </button>
+                        )}
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="p-2 text-slate-400 hover:text-[#F43F5E] hover:bg-[#B03052]/15 rounded-xl transition-colors cursor-pointer"
+                        >
+                            <X size={18} strokeWidth={2.5} />
+                        </button>
+                    </div>
                 </div>
 
                 {/* Body */}
