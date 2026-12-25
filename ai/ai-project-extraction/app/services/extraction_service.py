@@ -349,6 +349,8 @@ def extract_from_spreadsheet(
 
     # AI-written metadata must literally exist in the file.
     text = _workbook_text(workbook["sheets"])
+    workspace_name = _verify_in_workbook(workbook_mapping.workspace_name, text, "workspace_name", warnings)
+    folder_name = _verify_in_workbook(workbook_mapping.folder_name, text, "folder_name", warnings)
     project_name = _verify_in_workbook(workbook_mapping.project_name, text, "project_name", warnings)
     project_description = _verify_in_workbook(
         workbook_mapping.project_description, text, "project_description", warnings
@@ -374,6 +376,8 @@ def extract_from_spreadsheet(
     return ExtractionResponse(
         status=status,
         source_type=source_type,
+        workspace_name=workspace_name,
+        folder_name=folder_name,
         project_name=project_name,
         project_description=project_description,
         tasks=all_tasks,

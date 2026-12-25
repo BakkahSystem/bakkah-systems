@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange, MailPlus } from 'lucide-react';
+import { List, LayoutTemplate, CalendarDays, Calendar, LineChart, Wallet, Sparkles, AlertTriangle, CalendarRange, MailPlus, Bot, StickyNote } from 'lucide-react';
 import { useProjectPage, ProjectViewType } from '@/hooks/pmp/useProjectPage';
 import { supabase } from '@/lib/supabase';
 import { MeetingTargetInput } from '@/types/meetings.types';
@@ -14,6 +14,8 @@ import CostView from '@/components/pmp/project/CostView';
 import AiHealthDashboard from '@/components/pmp/ai-health/AiHealthDashboard';
 import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
 import MeetingInviteModal from '@/components/pmp/meetings/MeetingInviteModal';
+import ProjectCopilotDrawer from '@/components/pmp/chat/ProjectCopilotDrawer';
+import LearnedLessonsDrawer from '@/components/pmp/project/LearnedLessonsDrawer';
 import DatePicker from '@/components/ui/DatePicker';
 
 export default function ProjectPage() {
@@ -25,6 +27,8 @@ export default function ProjectPage() {
 
     const [isInviteOpen, setIsInviteOpen] = useState<boolean>(false);
     const [inviteContext, setInviteContext] = useState<MeetingTargetInput | null>(null);
+    const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
+    const [isLessonsOpen, setIsLessonsOpen] = useState<boolean>(false);
 
     useEffect(() => {
         let active = true;
@@ -246,6 +250,26 @@ export default function ProjectPage() {
                                     <span>Invite Meeting</span>
                                 </button>
                             )}
+                            {p.project && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsLessonsOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-amber-300 bg-amber-400/10 hover:bg-amber-400/20 border border-amber-400/25 transition-colors cursor-pointer"
+                                >
+                                    <StickyNote size={14} />
+                                    <span>Lessons</span>
+                                </button>
+                            )}
+                            {p.project && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsCopilotOpen(true)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold text-slate-950 bg-gradient-to-r from-[#38BDF8] to-[#22D3EE] hover:brightness-110 shadow-md shadow-[#38BDF8]/20 transition-all cursor-pointer"
+                                >
+                                    <Bot size={14} />
+                                    <span>Project Copilot</span>
+                                </button>
+                            )}
                         </div>
                         <p className="text-slate-400 font-medium text-sm max-w-2xl leading-relaxed mb-5">
                             Manage your tasks, track progress, and collaborate seamlessly.
@@ -339,6 +363,26 @@ export default function ProjectPage() {
                 onClose={() => setIsInviteOpen(false)}
                 context={inviteContext}
             />
+
+            {p.project && (
+                <LearnedLessonsDrawer
+                    projectId={p.project.id}
+                    projectName={p.project.name}
+                    isOpen={isLessonsOpen}
+                    onClose={() => setIsLessonsOpen(false)}
+                />
+            )}
+
+            {p.project && (
+                <ProjectCopilotDrawer
+                    projectId={p.project.id}
+                    projectName={p.project.name}
+                    canViewBudget={canViewRestrictedTabs}
+                    isOpen={isCopilotOpen}
+                    onClose={() => setIsCopilotOpen(false)}
+                    onTasksMutated={() => p.fetchData()}
+                />
+            )}
 
             {/* Blocked Warning Modal */}
             {p.blockedWarning && (

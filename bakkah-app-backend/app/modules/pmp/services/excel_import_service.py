@@ -74,34 +74,32 @@ def _temporary_sys_path(path: Path):
 
 
 def _apply_ai_env_bridge() -> None:
-    """Bridge Groq (preferred) or OpenRouter settings to NVIDIA_* env vars expected by mapping_agent."""
-    api_key = (
-        getattr(settings, "GROQ_API_KEY", None)
-        or os.getenv("GROQ_API_KEY")
-        or getattr(settings, "OPENROUTER_API_KEY", None)
-        or os.getenv("OPENROUTER_API_KEY")
-        or ""
-    ).strip()
-    base_url = (
-        getattr(settings, "GROQ_BASE_URL", None)
-        or os.getenv("GROQ_BASE_URL")
-        or getattr(settings, "OPENROUTER_BASE_URL", None)
-        or "https://api.groq.com/openai/v1"
-    ).strip()
-    model_name = (
+    """Bridge Groq (preferred) or OpenRouter settings so mapping_agent uses Groq directly."""
+    groq_key = (getattr(settings, "GROQ_API_KEY", None) or os.getenv("GROQ_API_KEY") or "").strip()
+    groq_url = (getattr(settings, "GROQ_BASE_URL", None) or os.getenv("GROQ_BASE_URL") or "https://api.groq.com/openai/v1").strip()
+    groq_model = (
         getattr(settings, "GROQ_MODEL", None)
         or getattr(settings, "GROQ_DEFAULT_MODEL", None)
         or os.getenv("GROQ_MODEL")
-        or getattr(settings, "OPENROUTER_MODEL", None)
-        or ""
+        or "openai/gpt-oss-120b"
     ).strip()
 
-    if api_key and not (os.getenv("NVIDIA_API_KEY") or "").strip():
-        os.environ["NVIDIA_API_KEY"] = api_key
-    if base_url and not (os.getenv("NVIDIA_BASE_URL") or "").strip():
-        os.environ["NVIDIA_BASE_URL"] = base_url
-    if model_name and not (os.getenv("NVIDIA_MODEL") or "").strip():
-        os.environ["NVIDIA_MODEL"] = model_name
+    if groq_key:
+        os.environ["GROQ_API_KEY"] = groq_key
+        os.environ["GROQ_BASE_URL"] = groq_url
+        os.environ["GROQ_MODEL"] = groq_model
+        return
+
+    openrouter_key = (getattr(settings, "OPENROUTER_API_KEY", None) or os.getenv("OPENROUTER_API_KEY") or "").strip()
+    openrouter_url = (getattr(settings, "OPENROUTER_BASE_URL", None) or os.getenv("OPENROUTER_BASE_URL") or "").strip()
+    openrouter_model = (getattr(settings, "OPENROUTER_MODEL", None) or os.getenv("OPENROUTER_MODEL") or "").strip()
+
+    if openrouter_key:
+        os.environ["OPENROUTER_API_KEY"] = openrouter_key
+    if openrouter_url:
+        os.environ["OPENROUTER_BASE_URL"] = openrouter_url
+    if openrouter_model:
+        os.environ["OPENROUTER_MODEL"] = openrouter_model
 
 
 def _load_local_extraction_service() -> tuple[Any, Any]:
@@ -540,3 +538,188 @@ class ExcelImportService:
             warnings=warnings,
             sheet_reports=extraction.get("sheet_reports") or [],
         )
+
+    @staticmethod
+    async def auto_create_from_excel(
+        file: UploadFile,
+        user_id: str,
+    ) -> Dict[str, Any]:
+        """
+        Extract Workspace, Folder, Project, Tasks, and Subtasks from ANY Excel/CSV file
+        using Groq LLM column discovery, then create the hierarchy automatically in Supabase.
+        """
+        raw_name = (file.filename or "").replace("\\", "/")
+        safe_filename = Path(raw_name).name
+        ext = Path(safe_filename).suffix.lower()
+
+        if ext not in SUPPORTED_EXTENSIONS:
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Unsupported file format. Please upload an .xlsx or .csv file.",
+            )
+
+        file_bytes = await file.read()
+        if not file_bytes:
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+        if len(file_bytes) > MAX_IMPORT_BYTES:
+            raise HTTPException(status_code=413, detail="File size exceeds the 10 MB limit.")
+
+        default_cfg = {
+            "statuses": ["To Do", "In Progress", "Done"],
+            "priorities": ["Low", "Medium", "High"],
+        }
+
+        try:
+            with TemporaryDirectory() as tmp_dir:
+                tmp_path = Path(tmp_dir) / safe_filename
+                tmp_path.write_bytes(file_bytes)
+                extraction = _call_extraction_service(
+                    temp_file_path=tmp_path,
+                    safe_filename=safe_filename,
+                    file_bytes=file_bytes,
+                    project_cfg=default_cfg,
+                )
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Spreadsheet extraction failed: {exc}")
+
+        extracted_tasks: List[Dict[str, Any]] = extraction.get("tasks") or []
+        if not extracted_tasks:
+            raise HTTPException(status_code=400, detail="No tasks could be extracted from the spreadsheet.")
+
+        fallback_stem = Path(safe_filename).stem.replace("_", " ").replace("-", " ").strip()
+        ws_name = str(extraction.get("workspace_name") or "").strip() or "Imported Workspace"
+        folder_name = str(extraction.get("folder_name") or "").strip() or None
+        project_name = str(extraction.get("project_name") or "").strip() or fallback_stem or "Imported Project"
+
+        # 1. Find or create Space (Workspace)
+        existing_spaces = (
+            supabase.table("spaces").select("id, name, owner_id").eq("owner_id", str(user_id)).execute().data
+            or []
+        )
+        matched_space = next(
+            (s for s in existing_spaces if str(s.get("name") or "").strip().lower() == ws_name.lower()),
+            None,
+        )
+        space_created = False
+        if matched_space:
+            space_id = str(matched_space["id"])
+        else:
+            sp_res = supabase.table("spaces").insert({"name": ws_name, "owner_id": str(user_id)}).execute()
+            if not sp_res.data:
+                raise HTTPException(status_code=400, detail="Failed to create workspace.")
+            space_id = str(sp_res.data[0]["id"])
+            space_created = True
+            try:
+                supabase.table("space_members").insert(
+                    {"space_id": space_id, "user_id": str(user_id), "role": "owner"}
+                ).execute()
+            except Exception:
+                pass
+
+        # 2. Find or create Folder (if detected)
+        folder_id: Optional[str] = None
+        folder_created = False
+        if folder_name:
+            existing_folders = (
+                supabase.table("folders").select("id, name").eq("space_id", space_id).execute().data
+                or []
+            )
+            matched_folder = next(
+                (f for f in existing_folders if str(f.get("name") or "").strip().lower() == folder_name.lower()),
+                None,
+            )
+            if matched_folder:
+                folder_id = str(matched_folder["id"])
+            else:
+                f_res = supabase.table("folders").insert({"name": folder_name, "space_id": space_id}).execute()
+                if f_res.data:
+                    folder_id = str(f_res.data[0]["id"])
+                    folder_created = True
+
+        # 3. Create Project
+        all_starts = [_parse_date_str(t.get("start_date")) for t in extracted_tasks]
+        all_dues = [_parse_date_str(t.get("due_date")) for t in extracted_tasks]
+        valid_starts = sorted(d for d in all_starts if d)
+        valid_dues = sorted(d for d in all_dues if d)
+
+        proj_payload: Dict[str, Any] = {
+            "name": project_name,
+            "space_id": space_id,
+            "owner_id": str(user_id),
+            "status": "To Do",
+            "statuses": ["To Do", "In Progress", "Done"],
+        }
+        if folder_id:
+            proj_payload["folder_id"] = folder_id
+        if valid_starts:
+            proj_payload["start_date"] = valid_starts[0]
+        if valid_dues:
+            proj_payload["due_date"] = valid_dues[-1]
+
+        proj_res = supabase.table("projects").insert(proj_payload).execute()
+        if not proj_res.data:
+            raise HTTPException(status_code=400, detail="Failed to create project.")
+        project_id = str(proj_res.data[0]["id"])
+
+        # 4. Insert Tasks & Subtasks (parent-first order guaranteed by extraction service)
+        source_to_db_id: Dict[str, str] = {}
+        created_task_ids: List[str] = []
+        linked_parents_count = 0
+
+        for item in extracted_tasks:
+            title = str(item.get("title") or "").strip()
+            if not title:
+                continue
+            src_id = str(item.get("source_id")).strip() if item.get("source_id") else None
+            parent_src_id = str(item.get("parent_source_id")).strip() if item.get("parent_source_id") else None
+            parent_db_id = source_to_db_id.get(parent_src_id) if parent_src_id else None
+            if parent_db_id:
+                linked_parents_count += 1
+
+            start_d = _parse_date_str(item.get("start_date"))
+            due_d = _parse_date_str(item.get("due_date"))
+            is_ms = bool(item.get("is_milestone", False))
+            dur_days = _resolve_duration_days(item, start_d, due_d, is_ms)
+
+            clean_payload: Dict[str, Any] = {
+                "title": title,
+                "project_id": project_id,
+                "created_by": str(user_id),
+                "status": str(item.get("status") or "To Do").strip() or "To Do",
+                "priority": str(item.get("priority") or "Medium").strip() or "Medium",
+                "progress": float(item.get("progress") or 0.0),
+                "estimated_hours": round(dur_days * HOURS_PER_DAY, 2),
+                "is_milestone": is_ms,
+            }
+            if parent_db_id:
+                clean_payload["parent_task_id"] = parent_db_id
+            if item.get("description"):
+                clean_payload["description"] = item["description"]
+            if start_d:
+                clean_payload["start_date"] = start_d
+            if due_d:
+                clean_payload["due_date"] = due_d
+
+            ins_res = supabase.table("tasks").insert(clean_payload).execute()
+            if ins_res.data:
+                cid = str(ins_res.data[0]["id"])
+                created_task_ids.append(cid)
+                if src_id:
+                    source_to_db_id[src_id] = cid
+
+        return {
+            "space_id": space_id,
+            "space_name": ws_name,
+            "space_created": space_created,
+            "folder_id": folder_id,
+            "folder_name": folder_name,
+            "folder_created": folder_created,
+            "project_id": project_id,
+            "project_name": project_name,
+            "total_extracted_tasks": len(extracted_tasks),
+            "created_tasks_count": len(created_task_ids),
+            "linked_parents_count": linked_parents_count,
+            "extraction_status": str(extraction.get("status") or "success"),
+        }

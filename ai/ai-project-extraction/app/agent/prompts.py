@@ -34,6 +34,8 @@ WORKBOOK-LEVEL METADATA:
 Analyze the content of ALL provided sheets to identify project metadata.
 
 Return:
+- workspace_name (optional: workspace/program/space name if labeled in header/metadata)
+- folder_name (optional: folder/campus/category name if labeled in header/metadata)
 - project_name
 - project_description
 

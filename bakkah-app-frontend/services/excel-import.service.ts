@@ -1,3 +1,4 @@
+import { PMP_API_URL } from '@/constants/site';
 import { supabase } from '@/lib/supabase';
 
 export interface ExcelImportWarningItem {
@@ -26,9 +27,20 @@ export interface ExcelImportResult {
     sheet_reports: Record<string, any>[];
 }
 
-const API_BASE_URL = (
-    process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
+export interface AutoCreateExcelResult {
+    space_id: string;
+    space_name: string;
+    space_created: boolean;
+    folder_id?: string | null;
+    folder_name?: string | null;
+    folder_created: boolean;
+    project_id: string;
+    project_name: string;
+    total_extracted_tasks: number;
+    created_tasks_count: number;
+    linked_parents_count: number;
+    extraction_status: string;
+}
 
 async function getAuthHeaders(): Promise<HeadersInit> {
     const { data } = await supabase.auth.getSession();
@@ -46,7 +58,7 @@ export const excelImportService = {
         formData.append('file', file);
 
         const response = await fetch(
-            `${API_BASE_URL}/api/pmp/projects/${encodeURIComponent(projectId)}/import/tasks`,
+            `${PMP_API_URL}/projects/${encodeURIComponent(projectId)}/import/tasks`,
             {
                 method: 'POST',
                 headers: authHeaders,
@@ -65,5 +77,29 @@ export const excelImportService = {
         }
 
         return payload as ExcelImportResult;
+    },
+
+    async autoCreateFromExcel(file: File): Promise<AutoCreateExcelResult> {
+        const authHeaders = await getAuthHeaders();
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const response = await fetch(`${PMP_API_URL}/import/auto-create`, {
+            method: 'POST',
+            headers: authHeaders,
+            body: formData,
+        });
+
+        const payload = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            const detail =
+                typeof payload?.detail === 'string'
+                    ? payload.detail
+                    : 'Failed to auto-create workspace and project from spreadsheet.';
+            throw new Error(detail);
+        }
+
+        return payload as AutoCreateExcelResult;
     },
 };

@@ -1,13 +1,15 @@
 'use client';
 
-import React from 'react';
-import { FolderKanban, CheckCircle2, Clock, ArrowUpRight, Sparkles, CalendarDays } from 'lucide-react';
+import React, { useState } from 'react';
+import { FolderKanban, CheckCircle2, Clock, ArrowUpRight, Sparkles, CalendarDays, FileSpreadsheet } from 'lucide-react';
 import Link from 'next/link';
 import { usePmpDashboard } from '@/hooks/pmp/usePmpDashboard';
 import { DashboardSkeleton } from '@/components/pmp/shared/PmpSkeleton';
+import AutoCreateFromExcelModal from '@/components/pmp/excel-import/AutoCreateFromExcelModal';
 
 export default function PmpDashboard() {
     const { stats, isLoading, username } = usePmpDashboard();
+    const [isExcelImportOpen, setIsExcelImportOpen] = useState(false);
 
     if (isLoading) {
         return <DashboardSkeleton />;
@@ -40,13 +42,23 @@ export default function PmpDashboard() {
                         </p>
                     </div>
 
-                    <Link
-                        href="/pmp/my-tasks"
-                        className="inline-flex items-center gap-2 self-start md:self-center px-4 py-2.5 rounded-xl bg-[#1E5A7A]/25 hover:bg-[#1E5A7A]/40 text-[#38BDF8] border border-[#38BDF8]/25 text-xs font-bold transition-all"
-                    >
-                        <Sparkles size={14} strokeWidth={1.75} />
-                        View My Tasks
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2.5 self-start md:self-center">
+                        <button
+                            type="button"
+                            onClick={() => setIsExcelImportOpen(true)}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#1E5A7A] to-[#38BDF8] hover:brightness-110 text-slate-950 text-xs font-extrabold shadow-lg shadow-[#38BDF8]/20 transition-all cursor-pointer"
+                        >
+                            <FileSpreadsheet size={15} strokeWidth={2.2} />
+                            Import Excel (AI)
+                        </button>
+                        <Link
+                            href="/pmp/my-tasks"
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E5A7A]/25 hover:bg-[#1E5A7A]/40 text-[#38BDF8] border border-[#38BDF8]/25 text-xs font-bold transition-all"
+                        >
+                            <Sparkles size={14} strokeWidth={1.75} />
+                            View My Tasks
+                        </Link>
+                    </div>
                 </div>
             </div>
 
@@ -112,6 +124,10 @@ export default function PmpDashboard() {
                     </div>
                 </div>
             )}
+            <AutoCreateFromExcelModal
+                isOpen={isExcelImportOpen}
+                onClose={() => setIsExcelImportOpen(false)}
+            />
         </div>
     );
 }

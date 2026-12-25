@@ -15,7 +15,17 @@ class ProjectService:
                 data["folder_id"] = str(data["folder_id"])
                 
             response = supabase.table("projects").insert(data).execute()
-            return response.data[0]
+            created = response.data[0]
+            try:
+                from app.modules.pmp.services.learned_lessons_service import LearnedLessonsService
+                LearnedLessonsService.notify_past_learned_lessons(
+                    user_id=str(user_id),
+                    new_project_id=str(created["id"]),
+                    new_project_name=str(created.get("name") or "New Project"),
+                )
+            except Exception:
+                pass
+            return created
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
 

@@ -144,6 +144,8 @@ class ExtractionResponse(BaseModel):
     contract_version: str = CONTRACT_VERSION
     status: ExtractionStatus
     source_type: SourceType
+    workspace_name: Optional[str] = None
+    folder_name: Optional[str] = None
     project_name: Optional[str] = None
     project_description: Optional[str] = None
     # Guaranteed order: every parent appears before its children.
