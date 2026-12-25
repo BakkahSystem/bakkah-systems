@@ -100,9 +100,19 @@ def _get_user_accessible_projects(user_id: str) -> List[Dict[str, Any]]:
         .eq("user_id", user_id)
         .execute()
     )
-    space_ids = [
+    space_ids_set: Set[str] = {
         str(m["space_id"]) for m in (memberships.data or []) if m.get("space_id")
-    ]
+    }
+    owned_spaces = (
+        supabase.table("spaces")
+        .select("id")
+        .eq("owner_id", user_id)
+        .execute()
+    )
+    for sp in owned_spaces.data or []:
+        if sp.get("id"):
+            space_ids_set.add(str(sp["id"]))
+    space_ids = list(space_ids_set)
     if space_ids:
         space_projects = (
             supabase.table("projects")
@@ -472,12 +482,23 @@ class MeetingService:
             "previous_draft": payload.previous_draft,
         }
 
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            resp = await client.post(
-                f"{base_url}/api/v1/meetings/draft",
-                headers={"X-API-Key": api_key},
-                json=ai_payload,
-            )
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.post(
+                    f"{base_url}/api/v1/meetings/draft",
+                    headers={"X-API-Key": api_key},
+                    json=ai_payload,
+                )
+        except httpx.TimeoutException as exc:
+            raise HTTPException(
+                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+                detail="Meeting AI service timed out. Please try again.",
+            ) from exc
+        except httpx.ConnectError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=f"Meeting AI service is not reachable at {base_url}. Make sure it is running.",
+            ) from exc
 
         if resp.status_code == 401:
             raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Meeting AI auth failed.")

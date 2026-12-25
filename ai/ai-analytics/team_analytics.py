@@ -1,8 +1,9 @@
 
 import json
+import logging
 from collections import Counter
 from .analytics import load_project_data
-from .llm import ask_llm
+from .llm import ask_llm, extract_json_text
 from .prompts import TEAM_ANALYSIS_PROMPT
 from .schemas import TeamAnalysisResponse
 
@@ -12,16 +13,7 @@ from .validators import (
     validate_dashboard_analysis
 )
 
-from .analytics import load_project_data
-from .llm import ask_llm
-from .prompts import TEAM_ANALYSIS_PROMPT
-from .schemas import TeamAnalysisResponse
-
-from .validators import (
-    is_valid_count,
-    is_valid_percentage,
-    validate_dashboard_analysis
-)
+logger = logging.getLogger(__name__)
 
 
 # ==================================================
@@ -575,7 +567,7 @@ def generate_ai_team_dashboard(
                 "status": task.get("status"),
                 "due_date": task.get("due_date")
             }
-            for task in dashboard["delayed_tasks"]
+            for task in dashboard["delayed_tasks"][:20]
         ],
 
         "warnings": dashboard["warnings"]
@@ -587,13 +579,13 @@ def generate_ai_team_dashboard(
             system_prompt=TEAM_ANALYSIS_PROMPT,
             user_prompt=json.dumps(
                 team_context,
-                indent=2,
+                separators=(",", ":"),
                 ensure_ascii=False,
                 allow_nan=False
             )
         )
 
-        analysis = json.loads(response)
+        analysis = json.loads(extract_json_text(response))
 
         # Schema validation
 
@@ -619,8 +611,9 @@ def generate_ai_team_dashboard(
             "data_limitations": validated["dataLimitations"]
         })
 
-    except (RuntimeError, ValueError):
+    except (RuntimeError, ValueError) as exc:
 
+        logger.warning("AI team dashboard failed: %s", exc)
         dashboard["ai_status"] = "unavailable"
 
         dashboard["warnings"].append(

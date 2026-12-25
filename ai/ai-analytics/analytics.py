@@ -1,15 +1,14 @@
 
 import json
+import logging
 from pathlib import Path
 
-from .llm import ask_llm
+from .llm import ask_llm, extract_json_text
 from .prompts import PROJECT_ANALYSIS_PROMPT
 from .schemas import ProjectAnalysisResponse
 from .validators import validate_analysis
-from .llm import ask_llm
-from .prompts import PROJECT_ANALYSIS_PROMPT
-from .schemas import ProjectAnalysisResponse
-from .validators import validate_analysis
+
+logger = logging.getLogger(__name__)
 
 # ==================================================
 # LOCAL TEST DATA
@@ -31,13 +30,34 @@ def load_project_data():
 # PREPARE PROJECT CONTEXT
 # ==================================================
 
+MAX_CONTEXT_TASKS = 25
+MAX_CONTEXT_MILESTONES = 15
+MAX_CONTEXT_EXPENSES = 15
+MAX_CONTEXT_ACTIVITIES = 10
+
+
+def _prioritize_tasks_for_context(tasks):
+    priority_rank = {"urgent": 0, "high": 1, "medium": 2, "normal": 3, "low": 4}
+    def sort_key(t):
+        is_delayed = 0 if t.get("is_delayed") is True else 1
+        is_open = 0 if t.get("is_completed") is not True else 1
+        p_rank = priority_rank.get(str(t.get("priority") or "").strip().lower(), 3)
+        return (is_delayed, is_open, p_rank)
+    return sorted(tasks, key=sort_key)[:MAX_CONTEXT_TASKS]
+
+
 def prepare_project_context(project_data):
 
     project = project_data.get("project") or {}
 
     tasks = project_data.get("tasks") or []
+    selected_tasks = _prioritize_tasks_for_context(tasks)
 
     milestones = project_data.get("milestones") or {}
+    milestone_items = (milestones.get("items") or [])[:MAX_CONTEXT_MILESTONES]
+
+    expenses = (project_data.get("expenses") or [])[:MAX_CONTEXT_EXPENSES]
+    recent_activities = (project_data.get("recentActivities") or [])[:MAX_CONTEXT_ACTIVITIES]
 
     quality = project_data.get("dataQuality") or {}
 
@@ -70,11 +90,10 @@ def prepare_project_context(project_data):
                     "due_date",
                     "is_completed",
                     "is_delayed",
-                    "team_id",
-                    "parent_task_id"
                 ]
+                if task.get(key) is not None
             }
-            for task in tasks
+            for task in selected_tasks
         ],
 
         "milestones": {
@@ -92,8 +111,9 @@ def prepare_project_context(project_data):
                         "due_date",
                         "is_completed"
                     ]
+                    if item.get(key) is not None
                 }
-                for item in milestones.get("items") or []
+                for item in milestone_items
             ]
         },
 
@@ -110,10 +130,10 @@ def prepare_project_context(project_data):
                     "category",
                     "status",
                     "expense_date",
-                    "task_id"
                 ]
+                if expense.get(key) is not None
             }
-            for expense in project_data.get("expenses") or []
+            for expense in expenses
         ],
 
         "teams": [
@@ -141,8 +161,7 @@ def prepare_project_context(project_data):
                 ]
                 if activity.get(key) is not None
             }
-            for activity in
-            project_data.get("recentActivities") or []
+            for activity in recent_activities
             if any(
                 activity.get(key) is not None
                 for key in [
@@ -165,6 +184,12 @@ def prepare_project_context(project_data):
             ]
         }
     }
+
+    if len(tasks) > len(selected_tasks):
+        context["dataQuality"]["tasks_sampled_for_llm"] = (
+            f"Showing {len(selected_tasks)} prioritized tasks out of {len(tasks)} total; "
+            "taskSummary contains full exact counts."
+        )
 
     return context
 
@@ -202,7 +227,7 @@ def analyze_project(project_data):
     user_prompt = json.dumps(
         context,
         ensure_ascii=False,
-        indent=2,
+        separators=(",", ":"),
         allow_nan=False
     )
 
@@ -217,10 +242,11 @@ def analyze_project(project_data):
 
     try:
 
-        analysis = json.loads(response)
+        analysis = json.loads(extract_json_text(response))
 
     except json.JSONDecodeError as error:
 
+        logger.warning("analyze_project returned invalid JSON: %s", error)
         raise ValueError(
             "The AI returned invalid JSON."
         ) from error

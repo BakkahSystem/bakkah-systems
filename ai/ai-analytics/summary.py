@@ -1,7 +1,10 @@
 
 import json
+import logging
 
-from .llm import ask_llm
+from .llm import ask_llm, extract_json_text
+
+logger = logging.getLogger(__name__)
 from .prompts import ANNUAL_SUMMARY_PROMPT
 from .schemas import AnnualSummaryResponse
 
@@ -523,13 +526,13 @@ def generate_ai_summary_dashboard(annual_data):
             system_prompt=ANNUAL_SUMMARY_PROMPT,
             user_prompt=json.dumps(
                 context,
-                indent=2,
+                separators=(",", ":"),
                 ensure_ascii=False,
                 allow_nan=False
             )
         )
 
-        analysis = json.loads(response)
+        analysis = json.loads(extract_json_text(response))
 
         # Schema validation
 
@@ -554,8 +557,9 @@ def generate_ai_summary_dashboard(annual_data):
             "data_limitations": validated["dataLimitations"]
         })
 
-    except (RuntimeError, ValueError):
+    except (RuntimeError, ValueError) as exc:
 
+        logger.warning("AI annual summary dashboard failed: %s", exc)
         dashboard["ai_status"] = "unavailable"
 
         dashboard["warnings"].append(

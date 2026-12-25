@@ -356,7 +356,7 @@ def generate_scoped_ai_summary(
     base_url = (
         getattr(settings, "GROQ_BASE_URL", None)
         or os.getenv("GROQ_BASE_URL")
-        or "[https://api.groq.com/openai/v1](https://api.groq.com/openai/v1)"
+        or "https://api.groq.com/openai/v1"
     ).strip()
 
     endpoint = (
@@ -441,13 +441,13 @@ def _build_scoped_charts_and_kpis(
             "id": "tasks_by_status",
             "title": "Task Status Distribution",
             "type": "donut",
-            "items": status_items,
+            "data": status_items,
         },
         {
             "id": "tasks_by_priority",
             "title": "Task Priority Distribution",
             "type": "bar",
-            "items": priority_items,
+            "data": priority_items,
         },
     ]
 

@@ -111,6 +111,9 @@ cannot be reliably assessed.
 
 RECOMMENDATIONS:
 
+- Always include the top-level "recommendations" array.
+- Provide 2-4 concise, evidence-backed recommendations whenever delays, risks, or data quality gaps exist.
+- Keep "taskAnalysis.delayedTasks" brief (at most 5 highest-priority delayed tasks) so you never truncate the JSON before "recommendations".
 - Use only existing related entity IDs.
 - Never invent related entity IDs.
 - Use an empty array if no related IDs exist.
@@ -124,6 +127,15 @@ OUTPUT STRUCTURE:
         "summary": "",
         "highlights": []
     },
+    "recommendations": [
+        {
+            "title": "",
+            "description": "",
+            "priority": "",
+            "relatedEntityIds": [],
+            "evidence": []
+        }
+    ],
     "taskAnalysis": {
         "insights": [],
         "delayedTasks": [
@@ -153,15 +165,6 @@ OUTPUT STRUCTURE:
         "highlights": [],
         "dataIsTruncated": false
     },
-    "recommendations": [
-        {
-            "title": "",
-            "description": "",
-            "priority": "",
-            "relatedEntityIds": [],
-            "evidence": []
-        }
-    ],
     "dataLimitations": []
 }
 

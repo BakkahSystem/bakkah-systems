@@ -1,7 +1,10 @@
 
 import json
+import logging
 from collections import Counter
-from .llm import ask_llm
+from .llm import ask_llm, extract_json_text
+
+logger = logging.getLogger(__name__)
 from .prompts import MEMBER_ANALYSIS_PROMPT
 from .schemas import MemberAnalysisResponse
 
@@ -508,7 +511,7 @@ def generate_ai_member_dashboard(
                 "status": task.get("status"),
                 "due_date": task.get("due_date")
             }
-            for task in dashboard["delayed_tasks"]
+            for task in dashboard["delayed_tasks"][:20]
         ],
 
         "warnings": dashboard["warnings"]
@@ -524,13 +527,13 @@ def generate_ai_member_dashboard(
             system_prompt=MEMBER_ANALYSIS_PROMPT,
             user_prompt=json.dumps(
                 member_context,
-                indent=2,
+                separators=(",", ":"),
                 ensure_ascii=False,
                 allow_nan=False
             )
         )
 
-        analysis = json.loads(response)
+        analysis = json.loads(extract_json_text(response))
 
         # Schema validation
 
@@ -555,8 +558,9 @@ def generate_ai_member_dashboard(
             "data_limitations": validated["dataLimitations"]
         })
 
-    except (RuntimeError, ValueError):
+    except (RuntimeError, ValueError) as exc:
 
+        logger.warning("AI member dashboard failed: %s", exc)
         dashboard["ai_status"] = "unavailable"
 
         dashboard["warnings"].append(

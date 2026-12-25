@@ -1,3 +1,4 @@
+import { PMP_API_URL } from '@/constants/site';
 import { supabase } from '@/lib/supabase';
 import {
     MeetingDraftApiRequest,
@@ -5,8 +6,6 @@ import {
     MeetingSendApiRequest,
     MeetingSendApiResponse,
 } from '@/types/meetings.types';
-
-const API_BASE = (process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
 async function buildAuthHeaders(): Promise<Record<string, string>> {
     const { data } = await supabase.auth.getSession();
@@ -20,19 +19,35 @@ async function buildAuthHeaders(): Promise<Record<string, string>> {
     return headers;
 }
 
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+    const raw = await res.text().catch(() => '');
+    if (!raw) return `${fallback} (${res.status})`;
+    try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.detail === 'string' && parsed.detail.trim()) {
+            return parsed.detail.trim();
+        }
+        if (Array.isArray(parsed?.detail) && parsed.detail.length > 0) {
+            return parsed.detail.map((item: any) => item?.msg || JSON.stringify(item)).join('; ');
+        }
+    } catch {
+        // plain text response
+    }
+    return raw;
+}
+
 export async function requestMeetingDraft(
     payload: MeetingDraftApiRequest
 ): Promise<MeetingDraftApiResponse> {
     const headers = await buildAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/pmp/meetings/draft`, {
+    const res = await fetch(`${PMP_API_URL}/meetings/draft`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(errText || `Draft request failed (${res.status})`);
+        throw new Error(await parseErrorMessage(res, 'Draft request failed'));
     }
     return res.json();
 }
@@ -41,15 +56,14 @@ export async function sendConfirmedMeeting(
     payload: MeetingSendApiRequest
 ): Promise<MeetingSendApiResponse> {
     const headers = await buildAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/pmp/meetings/send`, {
+    const res = await fetch(`${PMP_API_URL}/meetings/send`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        throw new Error(errText || `Send request failed (${res.status})`);
+        throw new Error(await parseErrorMessage(res, 'Send request failed'));
     }
     return res.json();
 }

@@ -1,8 +1,11 @@
 
 import json
+import logging
 from math import isclose
 
 from .analytics import load_project_data, analyze_project
+
+logger = logging.getLogger(__name__)
 from .llm import ask_llm
 from .prompts import PROJECT_ANALYSIS_PROMPT
 from .schemas import ProjectAnalysisResponse
@@ -484,8 +487,9 @@ def generate_ai_dashboard(project_data):
             )
         })
 
-    except (RuntimeError, ValueError):
+    except (RuntimeError, ValueError) as exc:
 
+        logger.warning("AI project dashboard failed: %s", exc)
         dashboard["ai_status"] = "unavailable"
 
         dashboard["warnings"].append(
