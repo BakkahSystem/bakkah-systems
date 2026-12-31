@@ -11,7 +11,7 @@ from app.modules.tools.routers.pdf_router import router as pdf_router
 # PMP Routers
 from app.modules.pmp.routers import (
     activities, attachments, comments, members,
-    notifications, projects, spaces, tasks, teams, folders, expenses, ai_health, excel_import, project_chat, learned_lessons
+    notifications, projects, spaces, tasks, teams, folders, expenses, ai_health, excel_export, excel_import, project_chat, learned_lessons
 )
 
 # Admin & Public Routers
@@ -54,6 +54,7 @@ app.include_router(ai_health.router, prefix="/api/pmp")
 app.include_router(project_chat.router, prefix="/api/pmp")
 app.include_router(learned_lessons.router, prefix="/api/pmp")
 app.include_router(excel_import.router, prefix="/api/pmp")
+app.include_router(excel_export.router, prefix="/api/pmp")
 app.include_router(excel_import.auto_router, prefix="/api/pmp")
 app.include_router(comments.router, prefix="/api/pmp")
 app.include_router(attachments.router, prefix="/api/pmp/attachments", tags=["Attachments"])

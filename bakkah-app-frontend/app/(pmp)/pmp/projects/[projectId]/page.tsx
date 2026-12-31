@@ -16,7 +16,10 @@ import TaskDetailsSidebar from '@/components/pmp/project/TaskDetailsSidebar';
 import MeetingInviteModal from '@/components/pmp/meetings/MeetingInviteModal';
 import ProjectCopilotDrawer from '@/components/pmp/chat/ProjectCopilotDrawer';
 import LearnedLessonsDrawer from '@/components/pmp/project/LearnedLessonsDrawer';
+import ExportExcelButton from '@/components/pmp/project/ExportExcelButton';
 import DatePicker from '@/components/ui/DatePicker';
+import Toast from '@/components/ui/Toast';
+import { useToast } from '@/hooks/shared/useToast';
 
 export default function ProjectPage() {
     const p = useProjectPage();
@@ -29,6 +32,7 @@ export default function ProjectPage() {
     const [inviteContext, setInviteContext] = useState<MeetingTargetInput | null>(null);
     const [isCopilotOpen, setIsCopilotOpen] = useState<boolean>(false);
     const [isLessonsOpen, setIsLessonsOpen] = useState<boolean>(false);
+    const { toast, showToast } = useToast(4000);
 
     useEffect(() => {
         let active = true;
@@ -261,6 +265,13 @@ export default function ProjectPage() {
                                 </button>
                             )}
                             {p.project && (
+                                <ExportExcelButton
+                                    projectId={p.project.id}
+                                    projectName={p.project.name}
+                                    onNotify={showToast}
+                                />
+                            )}
+                            {p.project && (
                                 <button
                                     type="button"
                                     onClick={() => setIsCopilotOpen(true)}
@@ -383,6 +394,9 @@ export default function ProjectPage() {
                     onTasksMutated={() => p.fetchData()}
                 />
             )}
+
+            {/* Toast Notification */}
+            <Toast toast={toast} />
 
             {/* Blocked Warning Modal */}
             {p.blockedWarning && (
