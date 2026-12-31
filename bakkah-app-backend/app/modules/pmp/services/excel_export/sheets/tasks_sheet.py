@@ -15,7 +15,7 @@ from app.modules.pmp.services.excel_export.styles import (
 )
 
 TASKS_HEADERS = [
-    ("Task ID", 12, "table_header"),
+    ("Task ID", 40, "table_header"),
     ("Task Name", 40, "table_header_left"),
     ("Parent Task", 26, "table_header_left"),
     ("Task Type", 15, "table_header"),
@@ -30,7 +30,7 @@ TASKS_HEADERS = [
     ("Duration (Days)", 14, "table_header"),
     ("Progress %", 12, "table_header"),
     ("Milestone", 11, "table_header"),
-    ("Dependencies (Depends On)", 28, "table_header_left"),
+    ("Dependencies (Depends On)", 56, "table_header_left"),
 ]
 
 # 0-based column indices (kept exported so Metrics sheet formulas stay synced)
@@ -151,7 +151,7 @@ def write_tasks_sheet(
         if row_data["is_milestone"]:
             display_name = f"◆ {display_name}"
 
-        write_safe_str(ws, r, COL_ID, row_data["short_id"], f_mono)
+        write_safe_str(ws, r, COL_ID, row_data["id"], f_mono)
         write_safe_str(ws, r, COL_NAME, display_name, f_name)
         write_safe_str(ws, r, COL_PARENT, row_data["parent_title"], f_text)
         write_safe_str(ws, r, COL_TYPE, row_data["task_type"], f_center)
@@ -173,7 +173,7 @@ def write_tasks_sheet(
         else:
             ws.write_string(r, COL_MILESTONE, "No", f_center)
 
-        write_safe_str(ws, r, COL_DEPS, row_data["depends_on_title"], f_text)
+        write_safe_str(ws, r, COL_DEPS, row_data["predecessor_label"], f_text)
 
     last_data_row_idx = FIRST_DATA_ROW_IDX + len(task_rows) - 1
     first_excel = FIRST_DATA_ROW_IDX + 1

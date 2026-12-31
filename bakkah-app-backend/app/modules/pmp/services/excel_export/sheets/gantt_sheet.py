@@ -15,7 +15,7 @@ from app.modules.pmp.services.excel_export.styles import (
 )
 
 STRUCTURED_HEADERS = [
-    ("Task ID", 11, "table_header"),
+    ("Task ID", 40, "table_header"),
     ("Task Name", 34, "table_header_left"),
     ("Parent Task", 22, "table_header_left"),
     ("Discipline / Team", 18, "table_header_left"),
@@ -25,7 +25,7 @@ STRUCTURED_HEADERS = [
     ("Duration (d)", 11, "table_header"),
     ("Status", 13, "table_header"),
     ("Progress %", 10, "table_header"),
-    ("Predecessor Tasks", 24, "table_header_left"),
+    ("Predecessor Tasks", 56, "table_header_left"),
     ("Dependency Type", 17, "table_header"),
     ("Milestone", 10, "table_header"),
 ]
@@ -269,7 +269,7 @@ def write_gantt_sheet(
             if item["is_milestone"]:
                 display_name = f"◆ {display_name}"
 
-            write_safe_str(ws, cur_row, 0, item["short_id"], f_mono)
+            write_safe_str(ws, cur_row, 0, item["id"], f_mono)
             write_safe_str(ws, cur_row, 1, display_name, f_name)
             write_safe_str(ws, cur_row, 2, item["parent_title"], f_text)
             write_safe_str(ws, cur_row, 3, item["discipline"], f_text)

@@ -1,13 +1,13 @@
 """
 Authoritative Supabase data loader for project Excel export.
-Enforces authentication/project isolation via existing resolve_project_role
+Enforces workspace membership for projects belonging to a workspace
 and restricts financial queries strictly to owner/admin roles.
 """
 
 from __future__ import annotations
 
 import datetime
-from typing import Any, Dict, List, Tuple
+from typing import Any, Callable, Dict, List, Tuple
 
 PRIVILEGED_ROLES = {"owner", "admin"}
 
@@ -19,9 +19,8 @@ def _is_privileged_role(role: str) -> bool:
 def resolve_export_project_role(project_id: str, user_id: str) -> Tuple[Dict[str, Any], str]:
     """
     Standalone project access resolver (avoids importing AI/openai modules).
-    Mirrors project_chat_tools.resolve_project_role exactly:
       - 404 if project does not exist
-      - 'owner' if project.owner_id == user_id or space.owner_id == user_id or member.role == 'owner'
+      - 'owner' for workspace owners or the owner of a standalone project
       - 'admin' if member.role == 'admin'
       - 'member' for any other space_members role
       - 403 otherwise (prevents cross-project / cross-tenant leakage)
@@ -39,10 +38,11 @@ def resolve_export_project_role(project_id: str, user_id: str) -> Tuple[Dict[str
     project = proj_res.data[0]
     uid = str(user_id).strip()
 
-    if project.get("owner_id") and str(project["owner_id"]).strip() == uid:
+    space_id = project.get("space_id")
+    # Workspace membership governs access even if the user created the project.
+    if not space_id and project.get("owner_id") and str(project["owner_id"]).strip() == uid:
         return project, "owner"
 
-    space_id = project.get("space_id")
     if space_id:
         space_res = (
             supabase.table("spaces")
@@ -75,6 +75,18 @@ def resolve_export_project_role(project_id: str, user_id: str) -> Tuple[Dict[str
     )
 
 
+def _fetch_all(make_query: Callable[[], Any]) -> List[Dict[str, Any]]:
+    """Continue past the server row cap, including when it is below our page size."""
+    rows = []
+    while True:
+        page = make_query().range(len(rows), len(rows) + 999).execute().data
+        if page is None:
+            raise RuntimeError("Missing export page data")
+        if not page:
+            return rows
+        rows.extend(page)
+
+
 def load_project_export_data(project_id: str, user_id: str) -> Dict[str, Any]:
     """
     Fetch complete, authorized project data needed for all four worksheets.
@@ -89,76 +101,78 @@ def load_project_export_data(project_id: str, user_id: str) -> Dict[str, Any]:
     space_id = project.get("space_id")
 
     # 1. Fetch ALL project tasks (no pagination, no UI collapse filters)
-    tasks_res = (
-        supabase.table("tasks")
+    tasks = _fetch_all(
+        lambda: supabase.table("tasks")
         .select("*")
         .eq("project_id", project_id)
-        .execute()
+        .order("id")
     )
-    tasks: List[Dict[str, Any]] = tasks_res.data or []
 
     # 2. Resolve workspace teams & authorized member/owner display names
     teams_map: Dict[str, str] = {}
     users_map: Dict[str, str] = {}
     if space_id:
-        teams_res = (
-            supabase.table("teams")
+        teams = _fetch_all(
+            lambda: supabase.table("teams")
             .select("id, name")
             .eq("space_id", space_id)
-            .execute()
+            .order("id")
         )
-        for tm in teams_res.data or []:
+        for tm in teams:
             tid = str(tm.get("id") or "").strip()
             if tid:
                 teams_map[tid] = str(tm.get("name") or "").strip()
 
-        profile_ids: set[str] = set()
-        for t in tasks:
-            aid = str(t.get("assignee_id") or "").strip()
-            if aid:
-                profile_ids.add(aid)
+        # Match the workspace-users endpoint. A stale task assignment alone
+        # must never grant access to a profile from a different workspace.
+        assigned = {str(task["assignee_id"]) for task in tasks if task.get("assignee_id")}
+        if assigned:
+            space = supabase.table("spaces").select("owner_id").eq("id", space_id).execute()
+            owner = str(space.data[0].get("owner_id") or "") if space.data else ""
+            if owner in assigned:
+                users_map[owner] = "Workspace Owner"
 
-        # Include workspace owner & members for accurate display name resolution
-        try:
-            space_res = (
-                supabase.table("spaces")
-                .select("owner_id")
-                .eq("id", space_id)
-                .execute()
+        # Keep each PostgREST IN filter small enough for the request URL.
+        ids = sorted(assigned)
+        for start in range(0, len(ids), 100):
+            batch = ids[start:start + 100]
+            members = _fetch_all(
+                lambda: supabase.table("space_members")
+                .select("user_id")
+                .eq("space_id", space_id)
+                .in_("user_id", batch)
+                .order("user_id")
             )
-            if space_res.data and space_res.data[0].get("owner_id"):
-                profile_ids.add(str(space_res.data[0]["owner_id"]).strip())
-        except Exception:
-            pass
+            for member in members:
+                uid = str(member["user_id"])
+                if uid in batch:
+                    users_map.setdefault(uid, f"Team Member {uid[:4]}")
 
-        if profile_ids:
-            profiles_res = (
-                supabase.table("profiles")
+            authorized = [uid for uid in batch if uid in users_map]
+            if not authorized:
+                continue
+            profiles = _fetch_all(
+                lambda: supabase.table("profiles")
                 .select("id, username, email")
-                .in_("id", list(profile_ids))
-                .execute()
+                .in_("id", authorized)
+                .order("id")
             )
-            for prof in profiles_res.data or []:
-                pid = str(prof.get("id") or "").strip()
-                if pid:
-                    display = (
-                        str(prof.get("username") or "").strip()
-                        or str(prof.get("email") or "").strip()
-                        or f"Member {pid[:6]}"
-                    )
-                    users_map[pid] = display
+            for profile in profiles:
+                uid = str(profile["id"])
+                display = (profile.get("username") or "").strip() or (profile.get("email") or "").strip()
+                if uid in authorized and display:
+                    users_map[uid] = display
 
     # 3. Fetch expenses ONLY if user is authorized (owner or admin)
     expenses: List[Dict[str, Any]] = []
     if can_view_cost:
-        exp_res = (
-            supabase.table("project_expenses")
+        expenses = _fetch_all(
+            lambda: supabase.table("project_expenses")
             .select("*")
             .eq("project_id", project_id)
             .order("expense_date", desc=True)
-            .execute()
+            .order("id")
         )
-        expenses = exp_res.data or []
 
     return {
         "project": project,

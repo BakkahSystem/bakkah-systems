@@ -340,6 +340,30 @@ def test_workbook_structure_and_reference_screenshot_parity():
     assert cost_sheet["has_autofilter"] is True
 
 
+def test_full_ids_and_dependencies_survive_shared_prefixes():
+    project, tasks, expenses, users, teams, today = _build_reference_screenshot_fixture()
+    ids = ["commonID-00000001", "commonID-00000002"]
+    tasks = tasks[:2]
+    tasks[0].update(id=ids[0], title="Repeated title")
+    tasks[1].update(id=ids[1], title="Repeated title", parent_task_id=ids[0], depends_on_task_id=ids[0])
+    for expense, uid in zip(expenses, ids):
+        expense["id"] = uid
+
+    content, _, _ = build_project_workbook_bytes(
+        project=project, tasks=tasks, expenses=expenses, users_map=users,
+        teams_map=teams, export_date=today,
+    )
+    sheets = _parse_xlsx(content)["sheets"]
+    for sheet, dependency_col in [("Tasks", "P"), ("Gantt Timeline", "K")]:
+        cells = sheets[sheet]["cells"]
+        exported = {cell["value"]: ref[1:] for ref, cell in cells.items() if ref.startswith("A")}
+        assert all(uid in exported for uid in ids)
+        assert cells[dependency_col + exported[ids[1]]]["value"] == f"Repeated title ({ids[0]})"
+
+    cost = sheets["Cost"]["cells"]
+    assert {cell["value"] for ref, cell in cost.items() if ref.startswith("A")} >= set(ids)
+
+
 def test_empty_project_produces_valid_workbook_no_div_zero():
     project = {"id": "p-empty", "name": "Empty Project", "budget": 0, "currency": "USD"}
     xlsx_bytes, _, _ = build_project_workbook_bytes(
@@ -472,6 +496,7 @@ def test_data_loader_rbac_skips_expenses_for_member_and_rejects_unauthorized():
         m.eq.return_value = m
         m.in_.return_value = m
         m.order.return_value = m
+        m.range.return_value = m
         m.execute.return_value = SimpleNamespace(data=[])
         return m
 
@@ -514,6 +539,29 @@ def test_data_loader_rbac_skips_expenses_for_member_and_rejects_unauthorized():
     ):
         with pytest.raises(Fake403):
             load_project_export_data("p1", "stranger-uid")
+
+
+def test_export_handles_server_row_limit_and_fractional_duration():
+    from app.modules.pmp.services.excel_export.data_loader import _fetch_all
+
+    offsets = []
+    records = [{"id": "first"}, {"id": "second"}, {"id": "third"}]
+
+    class CappedQuery:
+        def range(self, start, end):
+            offsets.append(start)
+            self.page = records[start:min(start + 2, end + 1)]
+            return self
+
+        def execute(self):
+            return SimpleNamespace(data=self.page)
+
+    assert _fetch_all(CappedQuery) == records
+    assert offsets == [0, 2, 3]
+
+    # The Table and Metrics views both use Number((hours / 8).toFixed(1)).
+    task = {"estimated_hours": 10}
+    assert resolve_task_days(task) == get_table_duration_days(task) == 1.3
 
 
 def test_over_budget_and_missing_dates_and_unicode_and_multilevel():
@@ -700,6 +748,7 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
             m.select.return_value = m
             m.in_.return_value = m
             m.order.return_value = m
+            m.range.return_value = m
 
             captured_filters: dict[str, str] = {}
 
@@ -710,12 +759,16 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
             m.eq.side_effect = eq_side
 
             def execute_side():
+                if m.range.called and m.range.call_args.args[0] > 0:
+                    return SimpleNamespace(data=[])
                 if name == "projects":
                     return SimpleNamespace(data=[project] if project_exists else [])
                 if name == "spaces":
                     owner_id = "owner-uid"
                     return SimpleNamespace(data=[{"id": "space-001", "owner_id": owner_id}])
                 if name == "space_members":
+                    if m.in_.called:
+                        return SimpleNamespace(data=[{"user_id": "u-ha"}, {"user_id": "u-sa"}])
                     uid = captured_filters.get("user_id", "")
                     role = role_by_user.get(uid)
                     return SimpleNamespace(data=[{"role": role}] if role else [])
@@ -724,7 +777,9 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
                 if name == "teams":
                     return SimpleNamespace(data=[{"id": k, "name": v} for k, v in teams_map.items()])
                 if name == "profiles":
-                    return SimpleNamespace(data=[{"id": k, "username": v, "email": f"{k}@example.com"} for k, v in users_map.items()])
+                    requested = m.in_.call_args.args[1]
+                    assert set(requested) == {"u-ha", "u-sa"}
+                    return SimpleNamespace(data=[{"id": k, "username": users_map[k]} for k in requested])
                 if name == "project_expenses":
                     return SimpleNamespace(data=expenses)
                 return SimpleNamespace(data=[])
@@ -736,6 +791,9 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
         sb.table.side_effect = table
         return sb
 
+    # A project creator with member privileges must still get a restricted sheet.
+    project["owner_id"] = "member-uid"
+
     # 2. Missing project -> 404
     with patch("app.core.database.supabase", fake_supabase_tables({}, project_exists=False)):
         r_404 = client.get("/api/pmp/projects/nonexistent/export/excel")
@@ -746,6 +804,10 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
     with patch("app.core.database.supabase", fake_supabase_tables({"member-uid": "member"})):
         r_403 = client.get("/api/pmp/projects/proj-eng-001/export/excel")
         assert r_403.status_code == 403
+
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id="member-uid")
+    with patch("app.core.database.supabase", fake_supabase_tables({})):
+        assert client.get("/api/pmp/projects/proj-eng-001/export/excel").status_code == 403
 
     # 4. Authorized member -> 200 with X-Cost-Included: false & NO financial leakage
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id="member-uid")
@@ -770,6 +832,8 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
         assert r_owner.headers["cache-control"] == "no-store"
         wb_own = openpyxl.load_workbook(io.BytesIO(r_owner.content), data_only=True)
         assert wb_own.sheetnames == ["Tasks", "Gantt Timeline", "Metrics", "Cost"]
+        assert wb_own["Tasks"]["G6"].value == users_map["u-ha"]
+        assert wb_own["Tasks"]["G8"].value == "Unassigned"
         assert wb_own["Metrics"]["A6"].value == 14
         assert wb_own["Metrics"]["C6"].value == 2
         assert wb_own["Metrics"]["A11"].value == 68

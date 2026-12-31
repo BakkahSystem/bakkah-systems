@@ -8,7 +8,6 @@ from typing import Any, Dict, List
 from app.modules.pmp.services.excel_export.calculations import (
     format_category_label,
     parse_date,
-    short_id,
 )
 from app.modules.pmp.services.excel_export.styles import (
     CATEGORY_HEX,
@@ -38,7 +37,7 @@ def write_cost_sheet(
     project_name = str(project.get("name") or "Project")
 
     # Columns A..I (9 columns)
-    col_widths = [13, 30, 18, 17, 10, 14, 13, 24, 28]
+    col_widths = [40, 30, 18, 17, 10, 14, 13, 24, 28]
     for c, w in enumerate(col_widths):
         ws.set_column(c, c, w)
 
@@ -377,7 +376,7 @@ def write_cost_sheet(
         except (TypeError, ValueError):
             amt = 0.0
 
-        write_safe_str(ws, rr, 0, short_id(exp.get("id")), f_mono)
+        write_safe_str(ws, rr, 0, exp.get("id"), f_mono)
         write_safe_str(ws, rr, 1, exp.get("title") or "Untitled Expense", f_txt)
         write_safe_str(ws, rr, 2, format_category_label(exp.get("category")), f_ctr)
         ws.write_number(rr, 3, amt, f_cur)

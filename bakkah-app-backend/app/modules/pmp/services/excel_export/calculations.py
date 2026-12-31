@@ -10,6 +10,7 @@ Mirrors the exact rules used in:
 from __future__ import annotations
 
 import datetime
+from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional, Tuple
 
 # Default expense categories matching CostView.tsx
@@ -79,6 +80,18 @@ def sort_tasks_created_asc(tasks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     )
 
 
+def _estimated_days(task: Dict[str, Any]) -> Optional[float]:
+    """Match JavaScript toFixed(1), including values halfway between tenths."""
+    try:
+        hours = float(task.get("estimated_hours"))
+    except (TypeError, ValueError):
+        return None
+    days = Decimal.from_float(hours / 8.0)
+    if not days.is_finite() or days <= 0:
+        return None
+    return float(days.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
 def resolve_task_days(task: Dict[str, Any]) -> float:
     """
     Matches MetricsView.tsx `resolveDays(t)` exactly:
@@ -95,14 +108,9 @@ def resolve_task_days(task: Dict[str, Any]) -> float:
     if start is not None and due is not None:
         return float(max(1, (due - start).days + 1))
 
-    est_hrs = task.get("estimated_hours")
-    if est_hrs is not None:
-        try:
-            hrs = float(est_hrs)
-            if hrs > 0:
-                return round(hrs / 8.0, 1)
-        except (TypeError, ValueError):
-            pass
+    estimate = _estimated_days(task)
+    if estimate is not None:
+        return estimate
 
     return 1.0
 
@@ -127,14 +135,9 @@ def get_table_duration_days(
     if start is not None and due is not None:
         return float(max(1, (due - start).days + 1))
 
-    est_hrs = task.get("estimated_hours")
-    if est_hrs is not None:
-        try:
-            hrs = float(est_hrs)
-            if hrs > 0:
-                return round(hrs / 8.0, 1)
-        except (TypeError, ValueError):
-            pass
+    estimate = _estimated_days(task)
+    if estimate is not None:
+        return estimate
 
     if subtasks:
         sub_sum = sum(get_table_duration_days(s, []) for s in subtasks)
@@ -161,23 +164,19 @@ def resolve_assignee_display(
     assignee_id = str(task.get("assignee_id") or "").strip()
 
     team_name = teams_map.get(team_id, "") if team_id else ""
-    if not team_name and team_id and len(team_id) < 30:
-        team_name = team_id
-
-    user_name = users_map.get(assignee_id, "") if assignee_id else ""
-    if not user_name and assignee_id:
-        user_name = assignee_id if len(assignee_id) < 30 else f"Member {assignee_id[:6]}"
-
+    user_name = users_map.get(assignee_id, "")
     discipline = team_name or user_name or "General Tasks"
-    assignee_display = f"{team_name} (Team)" if (team_id and team_name) else (user_name or "Unassigned")
+    assignee_display = f"{team_name} (Team)" if team_name else (user_name or "Unassigned")
     return discipline, assignee_display
 
 
-def short_id(raw_id: Any) -> str:
-    s = str(raw_id or "").strip()
-    if not s:
+def _predecessor_label(task: Dict[str, Any], task_map: Dict[str, Dict[str, Any]]) -> str:
+    """Keep the full ID, since different predecessors can have identical titles."""
+    dep_id = str(task.get("depends_on_task_id") or "").strip()
+    if not dep_id:
         return ""
-    return s[:8].upper() if len(s) > 12 else s
+    title = str(task_map.get(dep_id, {}).get("title") or "").strip()
+    return f"{title} ({dep_id})" if title else dep_id
 
 
 def infer_task_type(task: Dict[str, Any], level: int, has_children: bool) -> str:
@@ -259,11 +258,6 @@ def build_hierarchical_task_rows(
         duration_days = get_table_duration_days(node, kids if level == 0 else [])
 
         dep_id = str(node.get("depends_on_task_id") or "").strip()
-        dep_task = task_map.get(dep_id) if dep_id else None
-        dep_title = str(dep_task.get("title") or "").strip() if dep_task else ""
-        if dep_id and not dep_title:
-            dep_title = f"Task {short_id(dep_id)}"
-
         status_val = str(node.get("status") or "").strip() or "To Do"
         priority_val = str(node.get("priority") or "").strip() or "Low"
 
@@ -273,7 +267,6 @@ def build_hierarchical_task_rows(
         ordered.append({
             "raw": node,
             "id": tid,
-            "short_id": short_id(tid),
             "title": str(node.get("title") or "").strip() or "Untitled Task",
             "parent_task_id": raw_parent_id or None,
             "parent_title": parent_title,
@@ -292,7 +285,7 @@ def build_hierarchical_task_rows(
             "progress_ratio": normalize_progress(node),
             "is_milestone": bool(node.get("is_milestone")),
             "depends_on_task_id": dep_id or None,
-            "depends_on_title": dep_title,
+            "predecessor_label": _predecessor_label(node, task_map),
             "dependency_type": "FS (Finish-to-Start)" if dep_id else "",
         })
 
@@ -415,14 +408,8 @@ def build_gantt_groups(
             duration_days = 0.0
 
         dep_id = str(node.get("depends_on_task_id") or "").strip()
-        dep_task = task_map.get(dep_id) if dep_id else None
-        dep_title = str(dep_task.get("title") or "").strip() if dep_task else ""
-        if dep_id and not dep_title:
-            dep_title = f"Task {short_id(dep_id)}"
-
         return {
             "id": tid,
-            "short_id": short_id(tid),
             "title": str(node.get("title") or "").strip() or "Untitled Task",
             "parent_title": parent_title,
             "discipline": group_name,
@@ -434,7 +421,7 @@ def build_gantt_groups(
             "has_dates": eff_start is not None and eff_due is not None,
             "status": str(node.get("status") or "").strip() or "To Do",
             "progress_ratio": normalize_progress(node),
-            "predecessor_label": (f"{dep_title} ({short_id(dep_id)})" if dep_id else ""),
+            "predecessor_label": _predecessor_label(node, task_map),
             "dependency_type": "FS (Finish-to-Start)" if dep_id else "",
             "is_milestone": is_ms,
         }
