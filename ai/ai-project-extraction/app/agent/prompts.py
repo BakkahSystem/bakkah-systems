@@ -182,6 +182,11 @@ COLUMN MEANING HINTS (headers may be in English or Arabic):
   ONLY when the header explicitly says Team/الفريق. Use assignee_name ONLY for
   a person (Assignee, Owner, Responsible, المسؤول).
 - is_milestone: Milestone, Is Milestone, Yes/No, نعم/لا.
+- A dedicated milestones sheet that lists actual milestone items (with dates,
+  owners, or titles) is a detailed_schedule (include_for_task_extraction = true),
+  NOT a summary sheet.
+- If a Level or Type column contains "Milestone" / "Key Milestone" / "معلم",
+  still map that column to level (the applier converts it to is_milestone = true).
 - source_id also covers "WBS Number" / "WBS Code" columns (1, 1.1, 1.1.1).
   When a sheet has a WBS number but NO level column, return level_mappings = {}
   (the hierarchy is derived from the dotted WBS number).

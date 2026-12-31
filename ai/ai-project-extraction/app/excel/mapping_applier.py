@@ -59,6 +59,19 @@ _DEFAULT_LEVEL_ALIASES: dict[str, str] = {
     "مهمة فرعية": "sub_task",
 }
 
+_MILESTONE_LEVEL_ALIASES: set[str] = {
+    "milestone",
+    "key milestone",
+    "معلم",
+    "نقطة تحول",
+}
+
+_TITLE_MILESTONE_MARKER = re.compile(
+    r"(?:^\s*(?:\[milestone\]|\(milestone\)|milestone\s*[:\-–—]|معلم\s*[:\-–—])"
+    r"|\[\s*milestone\s*\]\s*$|\(\s*milestone\s*\)\s*$)",
+    re.IGNORECASE,
+)
+
 _SUMMARY_START = re.compile(
     r"^(grand\s+total|sub\s*total|overall\s+total|total|summary)\b"
     r"|^(الإجمالي|إجمالي|الاجمالي|اجمالي|المجموع|ملخص)",
@@ -528,16 +541,21 @@ def convert_to_extracted_task(
 
     # Level (AI mappings take precedence; defaults cover levels missed by sampling)
     level = None
+    level_indicates_milestone = False
     raw_level = mapped_row.get("level")
 
     if raw_level is not None:
+        norm_level = _norm_text(raw_level)
         level_lookup = {
             **_DEFAULT_LEVEL_ALIASES,
             **{_norm_text(k): v for k, v in sheet_mapping.level_mappings.items()},
         }
-        normalized_level = level_lookup.get(_norm_text(raw_level))
+        normalized_level = level_lookup.get(norm_level)
 
-        if normalized_level:
+        if norm_level in _MILESTONE_LEVEL_ALIASES or normalized_level == "milestone":
+            level = TaskLevel.TASK
+            level_indicates_milestone = True
+        elif normalized_level:
             level = TaskLevel(normalized_level)
         else:
             warn(
@@ -589,13 +607,16 @@ def convert_to_extracted_task(
             parsed_dates[field] = None
             warn(f"invalid_{field}", str(exc), field, raw_value)
 
-    # Milestone: only true when the source says so explicitly
-    is_milestone = False
+    # Milestone: explicit column, milestone level/type, or explicit title marker.
+    # Never infer from duration_days == 0 alone (e.g. blank template formulas).
+    is_milestone = level_indicates_milestone or bool(
+        _TITLE_MILESTONE_MARKER.search(title)
+    )
     raw_milestone = mapped_row.get("is_milestone")
 
     if raw_milestone is not None:
         try:
-            is_milestone = parse_milestone(raw_milestone)
+            is_milestone = parse_milestone(raw_milestone) or is_milestone
         except ValueError as exc:
             warn("invalid_milestone", str(exc), "is_milestone", raw_milestone)
 
