@@ -22,7 +22,7 @@ def write_metrics_sheet(
     formats: Dict[str, Any],
     project: Dict[str, Any],
     metrics: Dict[str, Any],
-    tasks_meta: Dict[str, int],
+    tasks_meta: Dict[str, int] | None,
     export_date: datetime.date,
 ) -> None:
     ws = workbook.add_worksheet("Metrics")
@@ -35,9 +35,12 @@ def write_metrics_sheet(
         ws.set_column(c, c, w)
 
     project_name = str(project.get("name") or "Project")
-    has_tasks = tasks_meta["row_count"] > 0
-    r1 = tasks_meta["first_data_row_excel"]
-    r2 = tasks_meta["last_data_row_excel"]
+    # A standalone Metrics sheet must never reference a missing Tasks worksheet.
+    link_tasks = bool(tasks_meta and tasks_meta["row_count"] > 0)
+    if link_tasks:
+        r1 = tasks_meta["first_data_row_excel"]
+        r2 = tasks_meta["last_data_row_excel"]
+    scope_label = "Linked to Tasks" if link_tasks else "Project snapshot at export"
 
     # Title banner (Row 0) & Subtitle (Row 1)
     ws.set_row(0, 30)
@@ -50,7 +53,7 @@ def write_metrics_sheet(
         ws,
         1,
         0,
-        f"Export Date: {export_date.isoformat()}   |   Scope: Dynamic live metrics synchronized with Metrics view",
+        f"Export Date: {export_date.isoformat()}   |   Scope: {scope_label}",
         formats["subtitle"],
     )
 
@@ -67,19 +70,19 @@ def write_metrics_sheet(
 
     # Card 1: Total Tasks (A..B)
     ws.merge_range(4, 0, 4, 1, "TOTAL TASKS", formats["kpi_label"])
-    if has_tasks:
+    if link_tasks:
         ws.merge_range(5, 0, 5, 1, "", formats["kpi_value_int"])
         ws.write_formula(5, 0, f"=COUNTIF(Tasks!$E${r1}:$E${r2},0)", formats["kpi_value_int"], metrics["total_tasks"])
     else:
-        ws.merge_range(5, 0, 5, 1, 0, formats["kpi_value_int"])
+        ws.merge_range(5, 0, 5, 1, metrics["total_tasks"], formats["kpi_value_int"])
     ws.merge_range(6, 0, 6, 1, "Main tasks (Level 0)", formats["kpi_sub"])
 
     # Card 2: Completed Tasks (C..C merged to C? Use A-B, C-D? Let's make 4 clean pairs with adjusted widths)
     ws.write_string(4, 2, "COMPLETED", formats["kpi_label_green"])
-    if has_tasks:
+    if link_tasks:
         ws.write_formula(5, 2, f'=COUNTIFS(Tasks!$E${r1}:$E${r2},0,Tasks!$H${r1}:$H${r2},"Done")', formats["kpi_value_int"], metrics["completed_tasks"])
     else:
-        ws.write_number(5, 2, 0, formats["kpi_value_int"])
+        ws.write_number(5, 2, metrics["completed_tasks"], formats["kpi_value_int"])
     ws.write_string(6, 2, "Status = Done", formats["kpi_sub"])
 
     # Card 3: Total Duration (E..F)
@@ -108,7 +111,7 @@ def write_metrics_sheet(
     ws.set_row(7, 10)
     ws.set_row(8, 22)
     ws.merge_range(8, 0, 8, 2, "SUBTASKS SUMMARY", formats["section_header"])
-    ws.merge_range(8, 4, 8, 7, "SCHEDULE & TIME RISKS  (LIVE)", formats["section_header"])
+    ws.merge_range(8, 4, 8, 7, "SCHEDULE & TIME RISKS", formats["section_header"])
 
     ws.set_row(9, 20)
     ws.set_row(10, 34)
@@ -116,17 +119,17 @@ def write_metrics_sheet(
 
     # Subtask KPIs (A, B, C)
     ws.write_string(9, 0, "TOTAL SUBTASKS", formats["kpi_label"])
-    if has_tasks:
+    if link_tasks:
         ws.write_formula(10, 0, f'=COUNTIF(Tasks!$E${r1}:$E${r2},">0")', formats["kpi_value_int"], metrics["total_subtasks"])
     else:
-        ws.write_number(10, 0, 0, formats["kpi_value_int"])
+        ws.write_number(10, 0, metrics["total_subtasks"], formats["kpi_value_int"])
     ws.write_string(11, 0, "All nested levels", formats["kpi_sub"])
 
     ws.write_string(9, 1, "SUBTASKS DONE", formats["kpi_label_green"])
-    if has_tasks:
+    if link_tasks:
         ws.write_formula(10, 1, f'=COUNTIFS(Tasks!$E${r1}:$E${r2},">0",Tasks!$H${r1}:$H${r2},"Done")', formats["kpi_value_int"], metrics["completed_subtasks"])
     else:
-        ws.write_number(10, 1, 0, formats["kpi_value_int"])
+        ws.write_number(10, 1, metrics["completed_subtasks"], formats["kpi_value_int"])
     ws.write_string(11, 1, "Status = Done", formats["kpi_sub"])
 
     ws.write_string(9, 2, "SUBTASKS PROGRESS", formats["kpi_label_blue"])
@@ -173,7 +176,7 @@ def write_metrics_sheet(
         f_pct = formats["cell_pct_alt"] if alt else formats["cell_pct"]
 
         write_safe_str(ws, rr, 0, item["label"], f_txt)
-        if has_tasks:
+        if link_tasks:
             # Handle empty/null status falling under "To Do" just like MetricsView.tsx
             if item["label"] == "To Do":
                 formula = (
@@ -227,7 +230,7 @@ def write_metrics_sheet(
         f_pct = formats["cell_pct_alt"] if alt else formats["cell_pct"]
 
         write_safe_str(ws, rr, 4, item["label"], f_txt)
-        if has_tasks:
+        if link_tasks:
             key = item["match_key"]
             if key == "Low":
                 formula = (

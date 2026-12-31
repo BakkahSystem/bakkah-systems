@@ -1,6 +1,8 @@
 import { PMP_API_URL } from '@/constants/site';
 import { supabase } from '@/lib/supabase';
 
+export type ExcelExportScope = 'all' | 'tasks' | 'gantt' | 'metrics' | 'cost';
+
 export interface ExcelExportDownloadResult {
     fileName: string;
     costIncluded: boolean;
@@ -8,7 +10,7 @@ export interface ExcelExportDownloadResult {
 
 const INVALID_FILENAME_CHARS = /[\\/:*?"<>|\x00-\x1F]/g;
 
-function buildFallbackFilename(projectName?: string | null): string {
+function buildFallbackFilename(projectName: string | null | undefined, scope: ExcelExportScope): string {
     const today = new Date().toISOString().split('T')[0];
     const cleaned = (projectName || '')
         .trim()
@@ -16,7 +18,8 @@ function buildFallbackFilename(projectName?: string | null): string {
         .replace(/[\s_]+/g, '_')
         .replace(/^[._\-\s]+|[._\-\s]+$/g, '')
         .slice(0, 80);
-    return `${cleaned || 'Project'}_Report_${today}.xlsx`;
+    const label = scope === 'all' ? 'Report' : scope[0].toUpperCase() + scope.slice(1);
+    return `${cleaned || 'Project'}_${label}_${today}.xlsx`;
 }
 
 function parseFilenameFromHeader(headerValue: string | null, fallback: string): string {
@@ -56,14 +59,16 @@ async function getAuthHeaders(): Promise<HeadersInit> {
 export const excelExportService = {
     async downloadProjectExcel(
         projectId: string,
-        projectName?: string | null
+        projectName?: string | null,
+        scope: ExcelExportScope = 'all'
     ): Promise<ExcelExportDownloadResult> {
         if (!projectId) {
             throw new Error('No project selected for export.');
         }
 
         const authHeaders = await getAuthHeaders();
-        const url = `${PMP_API_URL}/projects/${encodeURIComponent(projectId)}/export/excel`;
+        const url = new URL(`${PMP_API_URL}/projects/${encodeURIComponent(projectId)}/export/excel`);
+        if (scope !== 'all') url.searchParams.set('scope', scope);
 
         let response: Response;
         try {
@@ -98,12 +103,17 @@ export const excelExportService = {
             throw new Error(detail || 'Failed to generate Excel report. Please try again.');
         }
 
+        // Older servers ignore unknown parameters and could return the entire financial report.
+        if (scope !== 'all' && response.headers.get('X-Export-Scope') !== scope) {
+            throw new Error('The server did not confirm the selected sheet. Please try again later.');
+        }
+
         const blob = await response.blob();
         if (!blob || blob.size === 0) {
             throw new Error('The generated Excel file was empty. Please try again.');
         }
 
-        const fallbackName = buildFallbackFilename(projectName);
+        const fallbackName = buildFallbackFilename(projectName, scope);
         const fileName = parseFilenameFromHeader(
             response.headers.get('Content-Disposition'),
             fallbackName

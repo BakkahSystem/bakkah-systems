@@ -735,6 +735,9 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
     app.include_router(router, prefix="/api/pmp")
     client = TestClient(app)
 
+    endpoint = "/api/pmp/projects/proj-eng-001/export/excel"
+    assert client.get(endpoint + "?scope=metrics").status_code == 401
+
     # 1. Missing bearer token -> 401
     r_unauth = client.get("/api/pmp/projects/proj-eng-001/export/excel")
     assert r_unauth.status_code == 401
@@ -821,6 +824,14 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
         assert "Access Restricted" in str(wb_mem["Cost"]["A4"].value)
         assert wb_mem["Cost"]["A6"].value is None
 
+    with patch("app.core.database.supabase", fake_supabase_tables({"member-uid": "member"})) as db:
+        assert client.get(endpoint + "?scope=cost").status_code == 403
+        assert not any(call.args[0] in {"tasks", "project_expenses"} for call in db.table.call_args_list)
+        member_tasks = client.get(endpoint + "?scope=tasks")
+        assert member_tasks.status_code == 200
+        assert openpyxl.load_workbook(io.BytesIO(member_tasks.content)).sheetnames == ["Tasks"]
+        assert not any(call.args[0] == "project_expenses" for call in db.table.call_args_list)
+
     # 5. Authorized owner -> 200 with X-Cost-Included: true, full Cost sheet & openpyxl validation
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id="owner-uid")
     with patch("app.core.database.supabase", fake_supabase_tables({"admin-uid": "admin"})):
@@ -842,6 +853,43 @@ def test_fastapi_export_endpoint_auth_rbac_and_openpyxl_roundtrip():
         assert wb_own["Cost"]["C6"].value == 10500
         assert wb_own["Cost"]["E6"].value == 39500
         assert abs(wb_own["Cost"]["G6"].value - 0.21) < 1e-6
+
+    # An invalid option must not silently return a full report.
+    assert client.get(endpoint + "?scope=invalid").status_code == 422
+    for scope, expected in [
+        ("all", wb_own.sheetnames),
+        ("tasks", ["Tasks"]),
+        ("gantt", ["Gantt Timeline"]),
+        ("metrics", ["Metrics"]),
+        ("cost", ["Cost"]),
+    ]:
+        with patch("app.core.database.supabase", fake_supabase_tables({})) as db:
+            response = client.get(endpoint, params={"scope": scope})
+        assert response.status_code == 200
+        assert response.headers["x-export-scope"] == scope
+        assert "X-Export-Scope" in response.headers["access-control-expose-headers"]
+        label = "Report" if scope == "all" else scope.title()
+        assert f"_{label}_" in response.headers["content-disposition"]
+        tables = {call.args[0] for call in db.table.call_args_list}
+        assert ("project_expenses" in tables) == (scope in {"cost", "all"})
+        assert response.headers["x-cost-included"] == ("true" if scope in {"cost", "all"} else "false")
+        if scope in {"cost", "metrics"}:
+            assert not tables.intersection({"profiles", "teams"})
+        report = openpyxl.load_workbook(io.BytesIO(response.content), data_only=True)
+        assert report.sheetnames == expected
+        assert not report._external_links
+        if scope == "metrics":
+            for cell in ("A6", "C6", "E6", "G6", "A11", "B11", "C11", "B16", "B18", "F16"):
+                assert report["Metrics"][cell].value == wb_own["Metrics"][cell].value
+            assert len(report["Metrics"]._charts) == 2
+            with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+                for name in archive.namelist():
+                    if name.endswith(".xml"):
+                        assert b"Tasks!" not in archive.read(name)
+                        assert b"#REF!" not in archive.read(name)
+        if scope == "cost":
+            assert report["Cost"]["C6"].value == 10500
+            assert len(report["Cost"]._charts) == 2
 
     # 6. Authorized admin -> 200 with X-Cost-Included: true
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id="admin-uid")

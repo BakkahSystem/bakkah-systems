@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { excelExportService } from '@/services/excel-export.service';
+import { excelExportService, type ExcelExportScope } from '@/services/excel-export.service';
 
 interface UseProjectExcelExportOptions {
     projectId?: string | null;
@@ -18,7 +18,7 @@ export function useProjectExcelExport({
     const [error, setError] = useState<string | null>(null);
     const inFlightRef = useRef(false);
 
-    const exportExcel = useCallback(async () => {
+    const exportExcel = useCallback(async (scope: ExcelExportScope = 'all') => {
         if (!projectId || inFlightRef.current) return;
 
         inFlightRef.current = true;
@@ -26,10 +26,10 @@ export function useProjectExcelExport({
         setError(null);
 
         try {
-            const result = await excelExportService.downloadProjectExcel(projectId, projectName);
-            const message = result.costIncluded
-                ? `Exported "${result.fileName}" successfully.`
-                : `Exported "${result.fileName}" (Cost sheet restricted for your role).`;
+            const result = await excelExportService.downloadProjectExcel(projectId, projectName, scope);
+            const message = scope === 'all' && !result.costIncluded
+                ? `Exported "${result.fileName}" (Cost sheet restricted for your role).`
+                : `Exported "${result.fileName}" successfully.`;
             onNotify?.(message, 'success');
         } catch (err: unknown) {
             const message =

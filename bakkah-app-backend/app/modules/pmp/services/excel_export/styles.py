@@ -157,6 +157,7 @@ def currency_num_format(currency: Optional[str]) -> str:
 def build_export_filename(
     project_name: Optional[str],
     export_date: Optional[datetime.date] = None,
+    report_label: str = "Report",
 ) -> tuple[str, str]:
     """
     Return (unicode_filename, ascii_fallback_filename) for safe HTTP download.
@@ -171,13 +172,13 @@ def build_export_filename(
     if len(cleaned) > 80:
         cleaned = cleaned[:80].rstrip("._- ") or "Project"
 
-    unicode_name = f"{cleaned}_Report_{date_str}.xlsx"
+    unicode_name = f"{cleaned}_{report_label}_{date_str}.xlsx"
 
     ascii_stem = cleaned.encode("ascii", "ignore").decode("ascii")
     ascii_stem = re.sub(r"[\s_]+", "_", ascii_stem).strip("._- ")
     if not ascii_stem:
         ascii_stem = "Project"
-    ascii_name = f"{ascii_stem}_Report_{date_str}.xlsx"
+    ascii_name = f"{ascii_stem}_{report_label}_{date_str}.xlsx"
     return unicode_name, ascii_name
 
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 import datetime
 from typing import Any, Callable, Dict, List, Tuple
 
+from app.modules.pmp.services.excel_export import ExportScope
+
 PRIVILEGED_ROLES = {"owner", "admin"}
 
 
@@ -87,23 +89,29 @@ def _fetch_all(make_query: Callable[[], Any]) -> List[Dict[str, Any]]:
         rows.extend(page)
 
 
-def load_project_export_data(project_id: str, user_id: str) -> Dict[str, Any]:
+def load_project_export_data(
+    project_id: str, user_id: str, scope: ExportScope = ExportScope.ALL
+) -> Dict[str, Any]:
     """
-    Fetch complete, authorized project data needed for all four worksheets.
+    Fetch complete, authorized project data for the selected worksheets.
     Raises HTTPException 404/403 on missing/unauthorized project access.
     Raises RuntimeError / HTTPException on partial retrieval failure so an
     incomplete workbook is never silently returned.
     """
+    from fastapi import HTTPException, status
     from app.core.database import supabase
 
     project, role = resolve_export_project_role(project_id, user_id)
     can_view_cost = _is_privileged_role(role)
+    if scope == ExportScope.COST and not can_view_cost:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You cannot export project costs.")
     space_id = project.get("space_id")
 
-    # 1. Fetch ALL project tasks (no pagination, no UI collapse filters)
+    # Cost only uses task titles to identify linked expenses.
+    task_fields = "id, title" if scope == ExportScope.COST else "*"
     tasks = _fetch_all(
         lambda: supabase.table("tasks")
-        .select("*")
+        .select(task_fields)
         .eq("project_id", project_id)
         .order("id")
     )
@@ -111,7 +119,7 @@ def load_project_export_data(project_id: str, user_id: str) -> Dict[str, Any]:
     # 2. Resolve workspace teams & authorized member/owner display names
     teams_map: Dict[str, str] = {}
     users_map: Dict[str, str] = {}
-    if space_id:
+    if space_id and scope in (ExportScope.ALL, ExportScope.TASKS, ExportScope.GANTT):
         teams = _fetch_all(
             lambda: supabase.table("teams")
             .select("id, name")
@@ -165,7 +173,7 @@ def load_project_export_data(project_id: str, user_id: str) -> Dict[str, Any]:
 
     # 3. Fetch expenses ONLY if user is authorized (owner or admin)
     expenses: List[Dict[str, Any]] = []
-    if can_view_cost:
+    if can_view_cost and scope.includes(ExportScope.COST):
         expenses = _fetch_all(
             lambda: supabase.table("project_expenses")
             .select("*")

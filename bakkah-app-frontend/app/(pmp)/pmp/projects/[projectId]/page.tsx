@@ -268,6 +268,7 @@ export default function ProjectPage() {
                                 <ExportExcelButton
                                     projectId={p.project.id}
                                     projectName={p.project.name}
+                                    canViewCost={canViewRestrictedTabs}
                                     onNotify={showToast}
                                 />
                             )}

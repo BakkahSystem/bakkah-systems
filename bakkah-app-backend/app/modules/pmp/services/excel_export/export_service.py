@@ -1,4 +1,4 @@
-"""Orchestrator for building the complete 4-sheet Project Excel workbook."""
+"""Orchestrator for building a complete or single-sheet Project Excel workbook."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import xlsxwriter
 
+from app.modules.pmp.services.excel_export import ExportScope
 from app.modules.pmp.services.excel_export.calculations import (
     build_gantt_groups,
     build_hierarchical_task_rows,
@@ -34,6 +35,7 @@ def build_project_workbook_bytes(
     teams_map: Optional[Dict[str, str]] = None,
     can_view_cost: bool = True,
     export_date: Optional[datetime.date] = None,
+    scope: ExportScope = ExportScope.ALL,
 ) -> Tuple[bytes, str, str]:
     """
     Pure, deterministic workbook generator.
@@ -42,20 +44,12 @@ def build_project_workbook_bytes(
     ref_date = export_date or datetime.date.today()
     safe_users = users_map or {}
     safe_teams = teams_map or {}
-    safe_expenses = (expenses or []) if can_view_cost else []
+    scope = ExportScope(scope)
+    if scope == ExportScope.COST and not can_view_cost:
+        raise PermissionError("Cost export requires financial access.")
 
     currency = str(project.get("currency") or "USD").strip().upper() or "USD"
-    budget = float(project.get("budget") or 0.0) if can_view_cost else 0.0
-    statuses = project.get("statuses") if isinstance(project.get("statuses"), list) else None
-
-    # Normalize & compute authoritative datasets
-    task_rows = build_hierarchical_task_rows(tasks, safe_users, safe_teams)
-    gantt_groups = build_gantt_groups(tasks, safe_users, safe_teams)
-    metrics = compute_project_metrics(tasks, project_statuses=statuses, today=ref_date)
-    cost_summary = compute_cost_summary(budget, currency, safe_expenses)
-
-    task_title_map = {str(t.get("id")): str(t.get("title") or "") for t in tasks if t.get("id") is not None}
-
+    report_label = "Report" if scope == ExportScope.ALL else scope.title()
     output = io.BytesIO()
     workbook = xlsxwriter.Workbook(
         output,
@@ -67,41 +61,52 @@ def build_project_workbook_bytes(
         },
     )
     workbook.set_properties({
-        "title": f"{project.get('name') or 'Project'} Report",
+        "title": f"{project.get('name') or 'Project'} {report_label}",
         "author": "Bakkah Systems PMP",
         "comments": f"Generated on {ref_date.isoformat()}",
     })
 
     formats = create_formats(workbook, currency=currency)
 
-    # Exactly 4 worksheets in the required order: Tasks, Gantt Timeline, Metrics, Cost
-    tasks_meta = write_tasks_sheet(workbook, formats, project, task_rows, ref_date)
-    write_gantt_sheet(workbook, formats, project, gantt_groups, ref_date)
-    write_metrics_sheet(workbook, formats, project, metrics, tasks_meta, ref_date)
-    write_cost_sheet(
-        workbook,
-        formats,
-        project,
-        cost_summary,
-        safe_expenses,
-        task_title_map,
-        can_view_cost=can_view_cost,
-        export_date=ref_date,
-    )
+    tasks_meta = None
+    if scope.includes(ExportScope.TASKS):
+        task_rows = build_hierarchical_task_rows(tasks, safe_users, safe_teams)
+        tasks_meta = write_tasks_sheet(workbook, formats, project, task_rows, ref_date)
+
+    if scope.includes(ExportScope.GANTT):
+        gantt_groups = build_gantt_groups(tasks, safe_users, safe_teams)
+        write_gantt_sheet(workbook, formats, project, gantt_groups, ref_date)
+
+    if scope.includes(ExportScope.METRICS):
+        statuses = project.get("statuses") if isinstance(project.get("statuses"), list) else None
+        metrics = compute_project_metrics(tasks, project_statuses=statuses, today=ref_date)
+        write_metrics_sheet(workbook, formats, project, metrics, tasks_meta, ref_date)
+
+    if scope.includes(ExportScope.COST):
+        safe_expenses = (expenses or []) if can_view_cost else []
+        budget = float(project.get("budget") or 0.0) if can_view_cost else 0.0
+        cost_summary = compute_cost_summary(budget, currency, safe_expenses)
+        task_title_map = {str(t["id"]): str(t.get("title") or "") for t in tasks if t.get("id") is not None}
+        write_cost_sheet(
+            workbook, formats, project, cost_summary, safe_expenses, task_title_map,
+            can_view_cost=can_view_cost, export_date=ref_date,
+        )
 
     workbook.close()
-    unicode_name, ascii_name = build_export_filename(project.get("name"), ref_date)
+    unicode_name, ascii_name = build_export_filename(project.get("name"), ref_date, report_label)
     return output.getvalue(), unicode_name, ascii_name
 
 
 class ProjectExcelExportService:
     @staticmethod
-    def export_project(project_id: str, user_id: str) -> Tuple[bytes, str, str, bool]:
+    def export_project(
+        project_id: str, user_id: str, scope: ExportScope = ExportScope.ALL
+    ) -> Tuple[bytes, str, str, bool]:
         """
         Load authorized project data from Supabase and generate the Excel workbook.
-        Returns (xlsx_bytes, unicode_filename, ascii_fallback_filename, can_view_cost).
+        Returns (xlsx_bytes, unicode_filename, ascii_fallback_filename, cost_included).
         """
-        data = load_project_export_data(project_id=project_id, user_id=user_id)
+        data = load_project_export_data(project_id=project_id, user_id=user_id, scope=scope)
         xlsx_bytes, unicode_name, ascii_name = build_project_workbook_bytes(
             project=data["project"],
             tasks=data["tasks"],
@@ -110,5 +115,7 @@ class ProjectExcelExportService:
             teams_map=data["teams_map"],
             can_view_cost=data["can_view_cost"],
             export_date=data["export_date"],
+            scope=scope,
         )
-        return xlsx_bytes, unicode_name, ascii_name, bool(data["can_view_cost"])
+        cost_included = data["can_view_cost"] and scope.includes(ExportScope.COST)
+        return xlsx_bytes, unicode_name, ascii_name, cost_included
